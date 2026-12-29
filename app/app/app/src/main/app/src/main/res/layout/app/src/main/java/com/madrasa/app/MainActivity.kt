@@ -34,7 +34,7 @@ class MainActivity : AppCompatActivity() {
 
     // TODO: আপনার কম্পিউটারের Local IP ও htdocs ফোল্ডারের নাম এখানে দিন
     // উদাহরণ: http://192.168.0.105/madrasa/
-    private val serverUrl = "http://192.168.0.100/madrasa/"
+    private val serverUrl = "http://192.168.0.193/binnaguni/"
 
     private lateinit var webView: WebView
     private lateinit var progressBar: ProgressBar
