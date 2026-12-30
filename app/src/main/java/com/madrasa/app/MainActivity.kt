@@ -308,7 +308,7 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
-    // ওয়েব পেজকে মোবাইল অ্যাপের মতো দেখাতে অটো-CSS, Viewport ও অ্যাডমিন সাইডবার ফিক্স
+    // ওয়েব পেজকে মোবাইল অ্যাপের মতো দেখাতে অটো-CSS, Viewport ও ৪-কলাম গ্রিড মেনু ফিক্স
     private fun injectAppStyle(view: WebView?) {
         val js = """
             (function() {
@@ -330,6 +330,7 @@ class MainActivity : AppCompatActivity() {
                             -webkit-touch-callout: none !important;
                             user-select: none !important;
                             -webkit-user-select: none !important;
+                            box-sizing: border-box !important;
                         }
                         input, textarea, select {
                             user-select: text !important;
@@ -341,14 +342,14 @@ class MainActivity : AppCompatActivity() {
                             overflow-x: auto !important;
                         }
 
-                        /* মোবাইল অ্যাডমিন প্যানেল ফিক্স */
+                        /* মোবাইল অ্যাডমিন প্যানেল ৪-কলাম গ্রিড (App-style Home) */
                         @media (max-width: 768px) {
-                            /* টেবিল ও কার্ড যেন কেটে না যায় */
                             .table-responsive, .card-body, table {
                                 max-width: 100% !important;
                                 overflow-x: auto !important;
                             }
-                            /* লগইন পরবর্তী মূল ড্যাশবোর্ড/ইনডেক্সে সাইডবার পুরো স্ক্রিন জুড়ে দেখাবে */
+
+                            /* মূল ড্যাশবোর্ডে সাইডবার ফুল স্ক্রিন গ্রিড হবে */
                             body.btqm-menu-page aside,
                             body.btqm-menu-page .sidebar,
                             body.btqm-menu-page nav.sidebar {
@@ -360,15 +361,85 @@ class MainActivity : AppCompatActivity() {
                                 height: 100vh !important;
                                 z-index: 9999 !important;
                                 overflow-y: auto !important;
-                                padding-bottom: 40px !important;
+                                background: #F4FAF7 !important;
+                                padding: 14px 10px 40px 10px !important;
                             }
+
+                            /* সাইডবারের ভেতরের টাইটেল/হেডার সুন্দর করা */
+                            body.btqm-menu-page aside h2,
+                            body.btqm-menu-page aside h3,
+                            body.btqm-menu-page aside h4,
+                            body.btqm-menu-page .sidebar-brand,
+                            body.btqm-menu-page .sidebar-header {
+                                text-align: center !important;
+                                color: #0B6E4F !important;
+                                margin-bottom: 16px !important;
+                                padding: 10px !important;
+                                border-bottom: 2px solid #D1FAE5 !important;
+                            }
+
+                            /* মেনু আইটেমগুলোকে ৪ কলামে সাজানো (১ম রো-তে ৪টি, ২য় রো-তে ৪টি...) */
+                            body.btqm-menu-page aside ul,
+                            body.btqm-menu-page .sidebar ul,
+                            body.btqm-menu-page nav.sidebar ul,
+                            body.btqm-menu-page .sidebar .nav {
+                                display: grid !important;
+                                grid-template-columns: repeat(4, 1fr) !important;
+                                gap: 10px !important;
+                                padding: 0 !important;
+                                margin: 0 !important;
+                                list-style: none !important;
+                            }
+
+                            body.btqm-menu-page aside ul li,
+                            body.btqm-menu-page .sidebar ul li,
+                            body.btqm-menu-page nav.sidebar ul li,
+                            body.btqm-menu-page .sidebar .nav-item {
+                                margin: 0 !important;
+                                padding: 0 !important;
+                                width: 100% !important;
+                            }
+
+                            /* প্রতিটি মেনু বাটনকে ছোট বক্স কার্ডে রূপান্তর */
+                            body.btqm-menu-page aside ul li a,
+                            body.btqm-menu-page .sidebar ul li a,
+                            body.btqm-menu-page nav.sidebar ul li a,
+                            body.btqm-menu-page .sidebar .nav-link {
+                                display: flex !important;
+                                flex-direction: column !important;
+                                align-items: center !important;
+                                justify-content: center !important;
+                                text-align: center !important;
+                                background: #FFFFFF !important;
+                                color: #0B6E4F !important;
+                                border: 1px solid #D1FAE5 !important;
+                                border-radius: 12px !important;
+                                padding: 10px 4px !important;
+                                min-height: 78px !important;
+                                font-size: 11px !important;
+                                font-weight: bold !important;
+                                line-height: 1.25 !important;
+                                box-shadow: 0 2px 5px rgba(11, 110, 79, 0.08) !important;
+                                gap: 6px !important;
+                                text-decoration: none !important;
+                            }
+
+                            body.btqm-menu-page aside ul li a i,
+                            body.btqm-menu-page .sidebar ul li a i,
+                            body.btqm-menu-page .sidebar .nav-link i {
+                                font-size: 20px !important;
+                                color: #0B6E4F !important;
+                                margin: 0 !important;
+                            }
+
+                            /* ব্যাকগ্রাউন্ডের মূল কনটেন্ট মেনু পেজে লুকানো থাকবে */
                             body.btqm-menu-page main,
                             body.btqm-menu-page .main-content,
                             body.btqm-menu-page .content-wrapper {
                                 display: none !important;
                             }
 
-                            /* অন্য যেকোনো সাব-পেজে সাইডবার লুকিয়ে ফুল স্ক্রিন কনটেন্ট দেখাবে */
+                            /* সাব-পেজে (ভর্তি, শিক্ষার্থী, রেজাল্ট...) সাইডবার লুকিয়ে ফুল স্ক্রিন দেখাবে */
                             body.btqm-content-page aside,
                             body.btqm-content-page .sidebar,
                             body.btqm-content-page nav.sidebar {
@@ -388,7 +459,7 @@ class MainActivity : AppCompatActivity() {
                     document.head.appendChild(style);
                 }
 
-                // বর্তমান পেজটি অ্যাডমিন ড্যাশবোর্ড/ইনডেক্স নাকি ভেতরের কোনো সাব-পেজ তা নির্ধারণ করা
+                // ড্যাশবোর্ড/ইনডেক্স নাকি ভেতরের সাব-পেজ তা নির্ধারণ করা
                 var url = window.location.href.toLowerCase();
                 if (url.indexOf('/admin/') !== -1 && url.indexOf('login.php') === -1) {
                     var isIndex = url.endsWith('/admin/') || url.endsWith('/admin/index.php') || url.endsWith('/admin/dashboard.php');
