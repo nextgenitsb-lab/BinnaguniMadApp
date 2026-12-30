@@ -308,6 +308,7 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
+    // ওয়েব পেজকে মোবাইল অ্যাপের মতো দেখাতে অটো-CSS, Viewport ও অ্যাডমিন সাইডবার ফিক্স
     private fun injectAppStyle(view: WebView?) {
         val js = """
             (function() {
@@ -337,10 +338,67 @@ class MainActivity : AppCompatActivity() {
                         }
                         body {
                             overscroll-behavior-y: none !important;
-                            overflow-x: hidden !important;
+                            overflow-x: auto !important;
+                        }
+
+                        /* মোবাইল অ্যাডমিন প্যানেল ফিক্স */
+                        @media (max-width: 768px) {
+                            /* টেবিল ও কার্ড যেন কেটে না যায় */
+                            .table-responsive, .card-body, table {
+                                max-width: 100% !important;
+                                overflow-x: auto !important;
+                            }
+                            /* লগইন পরবর্তী মূল ড্যাশবোর্ড/ইনডেক্সে সাইডবার পুরো স্ক্রিন জুড়ে দেখাবে */
+                            body.btqm-menu-page aside,
+                            body.btqm-menu-page .sidebar,
+                            body.btqm-menu-page nav.sidebar {
+                                position: fixed !important;
+                                top: 0 !important;
+                                left: 0 !important;
+                                width: 100vw !important;
+                                max-width: 100vw !important;
+                                height: 100vh !important;
+                                z-index: 9999 !important;
+                                overflow-y: auto !important;
+                                padding-bottom: 40px !important;
+                            }
+                            body.btqm-menu-page main,
+                            body.btqm-menu-page .main-content,
+                            body.btqm-menu-page .content-wrapper {
+                                display: none !important;
+                            }
+
+                            /* অন্য যেকোনো সাব-পেজে সাইডবার লুকিয়ে ফুল স্ক্রিন কনটেন্ট দেখাবে */
+                            body.btqm-content-page aside,
+                            body.btqm-content-page .sidebar,
+                            body.btqm-content-page nav.sidebar {
+                                display: none !important;
+                            }
+                            body.btqm-content-page main,
+                            body.btqm-content-page .main-content,
+                            body.btqm-content-page .content-wrapper,
+                            body.btqm-content-page .flex-grow-1 {
+                                width: 100% !important;
+                                max-width: 100% !important;
+                                margin-left: 0 !important;
+                                padding: 12px !important;
+                            }
                         }
                     `;
                     document.head.appendChild(style);
+                }
+
+                // বর্তমান পেজটি অ্যাডমিন ড্যাশবোর্ড/ইনডেক্স নাকি ভেতরের কোনো সাব-পেজ তা নির্ধারণ করা
+                var url = window.location.href.toLowerCase();
+                if (url.indexOf('/admin/') !== -1 && url.indexOf('login.php') === -1) {
+                    var isIndex = url.endsWith('/admin/') || url.endsWith('/admin/index.php') || url.endsWith('/admin/dashboard.php');
+                    if (isIndex) {
+                        document.body.classList.add('btqm-menu-page');
+                        document.body.classList.remove('btqm-content-page');
+                    } else {
+                        document.body.classList.add('btqm-content-page');
+                        document.body.classList.remove('btqm-menu-page');
+                    }
                 }
             })();
         """.trimIndent()
