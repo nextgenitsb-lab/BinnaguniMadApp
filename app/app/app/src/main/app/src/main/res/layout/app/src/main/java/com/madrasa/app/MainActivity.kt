@@ -9,6 +9,7 @@ import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
 import android.view.View
+import android.webkit.CookieManager
 import android.webkit.ValueCallback
 import android.webkit.WebChromeClient
 import android.webkit.WebResourceError
@@ -30,8 +31,8 @@ class MainActivity : AppCompatActivity() {
     private var filePathCallback: ValueCallback<Array<Uri>>? = null
     private var isSplashHidden = false
 
-    // আপনার লোকাল XAMPP সার্ভারের আসল URL
-    private val serverUrl = "http://192.168.0.193/binnaguni/"
+    // অ্যাপ ওপেন হলেই প্রথমে লগইন পেজ লোড হবে (আপনার ফাইল admin ফোল্ডারে হলে শেষে /admin/login.php লিখবেন)
+    private val serverUrl = "http://192.168.0.193/binnaguni/login.php"
 
     private val fileChooserLauncher =
         registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
@@ -61,6 +62,11 @@ class MainActivity : AppCompatActivity() {
         progressBar = findViewById(R.id.progressBar)
         splashLayout = findViewById(R.id.splashLayout)
 
+        // লগইন সেশন ও কুকিজ মনে রাখার জন্য
+        val cookieManager = CookieManager.getInstance()
+        cookieManager.setAcceptCookie(true)
+        cookieManager.setAcceptThirdPartyCookies(webView, true)
+
         val settings = webView.settings
         settings.javaScriptEnabled = true
         settings.domStorageEnabled = true
@@ -79,6 +85,7 @@ class MainActivity : AppCompatActivity() {
 
             override fun onPageFinished(view: WebView?, url: String?) {
                 progressBar.visibility = View.GONE
+                CookieManager.getInstance().flush()
                 hideSplash()
             }
 
@@ -134,7 +141,7 @@ class MainActivity : AppCompatActivity() {
             }
         })
 
-        // সর্বোচ্চ ২.৫ সেকেন্ড পর স্প্ল্যাশ স্ক্রিন অটো-হাইড (যাতে লোডিং আটকে না থাকে)
+        // সর্বোচ্চ ২.৫ সেকেন্ড পর স্প্ল্যাশ স্ক্রিন অটো-হাইড
         Handler(Looper.getMainLooper()).postDelayed({
             hideSplash()
         }, 2500)
