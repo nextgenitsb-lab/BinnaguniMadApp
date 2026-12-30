@@ -32,7 +32,7 @@ class MainActivity : AppCompatActivity() {
     private var isSplashHidden = false
 
     // অ্যাপ ওপেন হলেই প্রথমে লগইন পেজ লোড হবে (আপনার ফাইল admin ফোল্ডারে হলে শেষে /admin/login.php লিখবেন)
-    private val serverUrl = "http://192.168.0.193/binnaguni/login.php"
+    private val serverUrl = "http://192.168.0.193/binnaguni/admin/login.php"
 
     private val fileChooserLauncher =
         registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
