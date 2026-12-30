@@ -8,7 +8,7 @@
 
     <application
         android:allowBackup="false"
-        android:label="Binnaguni Mad"
+        android:label="BTQM"
         android:supportsRtl="true"
         android:theme="@style/Theme.AppCompat.Light.NoActionBar"
         android:usesCleartextTraffic="true"
