@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="360dp"
+    android:height="800dp"
+    android:viewportWidth="360"
+    android:viewportHeight="800">
+
+    <!-- Base White Background -->
+    <path
+        android:fillColor="#F4FAF7"
+        android:pathData="M0,0h360v800h-360z" />
+
+    <!-- Top Light Green Curve -->
+    <path
+        android:fillColor="#8CD5B5"
+        android:pathData="M0,0 L160,0 C110,60 40,80 0,180 Z" />
+
+    <!-- Top Dark Islamic Green Curve -->
+    <path
+        android:fillColor="#0B6E4F"
+        android:pathData="M0,0 L110,0 C70,40 30,60 0,120 Z" />
+
+    <!-- Bottom Light Green Curve -->
+    <path
+        android:fillColor="#8CD5B5"
+        android:pathData="M360,800 L140,800 C210,770 290,740 360,680 Z" />
+
+    <!-- Bottom Dark Islamic Green Curve -->
+    <path
+        android:fillColor="#0B6E4F"
+        android:pathData="M0,800 L360,800 L360,720 C270,765 180,790 80,775 C40,770 15,765 0,760 Z" />
+</vector>
