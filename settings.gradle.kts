@@ -13,5 +13,5 @@ dependencyResolutionManagement {
     }
 }
 
-rootProject.name = "Binnaguni Mad"
+rootProject.name = "BTQM"
 include(":app")
