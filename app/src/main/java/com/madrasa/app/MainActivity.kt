@@ -93,7 +93,7 @@ class MainActivity : AppCompatActivity() {
                 .start()
         }, 2500)
 
-        // কুকিজ ও WebView সেটিংস
+        // কুকিজ ও WebView সেটিংস (অ্যাপের মতো ফিক্সড ভিউ)
         val cookieManager = CookieManager.getInstance()
         cookieManager.setAcceptCookie(true)
         cookieManager.setAcceptThirdPartyCookies(webView, true)
@@ -105,9 +105,20 @@ class MainActivity : AppCompatActivity() {
         settings.allowContentAccess = true
         settings.loadWithOverviewMode = true
         settings.useWideViewPort = true
-        settings.builtInZoomControls = true
+        settings.setSupportZoom(false)
+        settings.builtInZoomControls = false
         settings.displayZoomControls = false
+        settings.textZoom = 100
         settings.mixedContentMode = WebSettings.MIXED_CONTENT_ALWAYS_ALLOW
+
+        // স্ক্রলবার ও ওভার-স্ক্রল গ্লো বন্ধ করে অ্যাপের মতো স্মুথ ফিল
+        webView.isVerticalScrollBarEnabled = false
+        webView.isHorizontalScrollBarEnabled = false
+        webView.overScrollMode = View.OVER_SCROLL_NEVER
+
+        // লং-প্রেস টেক্সট সিলেকশন বন্ধ
+        webView.isLongClickable = false
+        webView.setOnLongClickListener { true }
 
         webView.webViewClient = object : WebViewClient() {
             override fun onPageStarted(view: WebView?, url: String?, favicon: Bitmap?) {
@@ -117,6 +128,7 @@ class MainActivity : AppCompatActivity() {
             override fun onPageFinished(view: WebView?, url: String?) {
                 progressBar.visibility = View.GONE
                 CookieManager.getInstance().flush()
+                injectAppStyle(view)
             }
 
             override fun onReceivedError(
@@ -186,5 +198,45 @@ class MainActivity : AppCompatActivity() {
         webContainer.visibility = View.VISIBLE
         webView.clearHistory()
         webView.loadUrl(url)
+    }
+
+    // ওয়েব পেজকে মোবাইল অ্যাপের মতো দেখাতে অটো-CSS ও Viewport ইনজেকশন
+    private fun injectAppStyle(view: WebView?) {
+        val js = """
+            (function() {
+                var meta = document.querySelector('meta[name="viewport"]');
+                if (!meta) {
+                    meta = document.createElement('meta');
+                    meta.name = 'viewport';
+                    document.head.appendChild(meta);
+                }
+                meta.content = 'width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no';
+
+                var style = document.getElementById('btqm-app-style');
+                if (!style) {
+                    style = document.createElement('style');
+                    style.id = 'btqm-app-style';
+                    style.innerHTML = `
+                        * {
+                            -webkit-tap-highlight-color: transparent !important;
+                            -webkit-touch-callout: none !important;
+                            user-select: none !important;
+                            -webkit-user-select: none !important;
+                        }
+                        input, textarea, select {
+                            user-select: text !important;
+                            -webkit-user-select: text !important;
+                            font-size: 16px !important;
+                        }
+                        body {
+                            overscroll-behavior-y: none !important;
+                            overflow-x: hidden !important;
+                        }
+                    `;
+                    document.head.appendChild(style);
+                }
+            })();
+        """.trimIndent()
+        view?.evaluateJavascript(js, null)
     }
 }
