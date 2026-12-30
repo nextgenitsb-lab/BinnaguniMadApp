@@ -17,13 +17,13 @@ import android.webkit.WebResourceRequest
 import android.webkit.WebSettings
 import android.webkit.WebView
 import android.webkit.WebViewClient
-import android.widget.Button
 import android.widget.LinearLayout
 import android.widget.ProgressBar
 import android.widget.RelativeLayout
 import androidx.activity.OnBackPressedCallback
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
+import androidx.cardview.widget.CardView
 
 class MainActivity : AppCompatActivity() {
 
@@ -32,14 +32,13 @@ class MainActivity : AppCompatActivity() {
     private lateinit var progressBar: ProgressBar
     private lateinit var splashLayout: RelativeLayout
     private lateinit var splashContent: LinearLayout
-    private lateinit var roleLayout: LinearLayout
-    private lateinit var btnStudents: Button
-    private lateinit var btnAdmin: Button
+    private lateinit var roleLayout: RelativeLayout
+    private lateinit var cardStudent: CardView
+    private lateinit var cardAdmin: CardView
 
     private var filePathCallback: ValueCallback<Array<Uri>>? = null
     private var currentUrl = ""
 
-    // দুটি আলাদা লগইন লিংক
     private val studentUrl = "http://192.168.0.193/binnaguni/student_login.php"
     private val adminUrl = "http://192.168.0.193/binnaguni/admin/login.php"
 
@@ -71,8 +70,8 @@ class MainActivity : AppCompatActivity() {
         splashLayout = findViewById(R.id.splashLayout)
         splashContent = findViewById(R.id.splashContent)
         roleLayout = findViewById(R.id.roleLayout)
-        btnStudents = findViewById(R.id.btnStudents)
-        btnAdmin = findViewById(R.id.btnAdmin)
+        cardStudent = findViewById(R.id.cardStudent)
+        cardAdmin = findViewById(R.id.cardAdmin)
 
         // ১ম স্ক্রিনের স্বাগতম অ্যানিমেশন
         splashContent.translationY = 40f
@@ -82,7 +81,7 @@ class MainActivity : AppCompatActivity() {
             .setDuration(900)
             .start()
 
-        // ২.৫ সেকেন্ড পর ২য় স্ক্রিন (Logo + 2 Buttons) দেখাবে
+        // ২.৫ সেকেন্ড পর নতুন প্রিমিয়াম হোম স্ক্রিন দেখাবে
         Handler(Looper.getMainLooper()).postDelayed({
             roleLayout.visibility = View.VISIBLE
             splashLayout.animate()
@@ -161,10 +160,10 @@ class MainActivity : AppCompatActivity() {
         }
 
         // বাটন ক্লিক অ্যাকশন
-        btnStudents.setOnClickListener { openPortal(studentUrl) }
-        btnAdmin.setOnClickListener { openPortal(adminUrl) }
+        cardStudent.setOnClickListener { openPortal(studentUrl) }
+        cardAdmin.setOnClickListener { openPortal(adminUrl) }
 
-        // ব্যাক বাটন চাপলে আগের পেজ বা ২টি অপশনের স্ক্রিনে ফিরে আসবে
+        // ব্যাক বাটন হ্যান্ডলিং
         onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
             override fun handleOnBackPressed() {
                 if (webContainer.visibility == View.VISIBLE) {
