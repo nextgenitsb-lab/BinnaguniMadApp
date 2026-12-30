@@ -1,19 +1,14 @@
 package com.madrasa.app
 
 import android.annotation.SuppressLint
-import android.app.DownloadManager
-import android.content.Context
 import android.content.Intent
-import android.net.ConnectivityManager
-import android.net.NetworkCapabilities
+import android.graphics.Bitmap
+import android.graphics.Color
 import android.net.Uri
 import android.os.Bundle
-import android.os.Environment
 import android.os.Handler
 import android.os.Looper
 import android.view.View
-import android.webkit.CookieManager
-import android.webkit.URLUtil
 import android.webkit.ValueCallback
 import android.webkit.WebChromeClient
 import android.webkit.WebResourceError
@@ -21,127 +16,70 @@ import android.webkit.WebResourceRequest
 import android.webkit.WebSettings
 import android.webkit.WebView
 import android.webkit.WebViewClient
-import android.widget.Button
-import android.widget.LinearLayout
 import android.widget.ProgressBar
-import android.widget.Toast
+import android.widget.RelativeLayout
 import androidx.activity.OnBackPressedCallback
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
-import androidx.swiperefreshlayout.widget.SwipeRefreshLayout
 
 class MainActivity : AppCompatActivity() {
 
-    // TODO: আপনার কম্পিউটারের Local IP ও htdocs ফোল্ডারের নাম এখানে দিন
-    // উদাহরণ: http://192.168.0.105/madrasa/
-    private val serverUrl = "http://192.168.0.193/binnaguni/"
-
     private lateinit var webView: WebView
     private lateinit var progressBar: ProgressBar
-    private lateinit var swipeRefresh: SwipeRefreshLayout
-    private lateinit var errorLayout: LinearLayout
-    private lateinit var splashLayout: LinearLayout
-    private lateinit var retryButton: Button
-
+    private lateinit var splashLayout: RelativeLayout
     private var filePathCallback: ValueCallback<Array<Uri>>? = null
-    private var hasError = false
+    private var isSplashHidden = false
 
-    // ফাইল আপলোডের জন্য আধুনিক Activity Result Launcher
-    private val fileChooserLauncher = registerForActivityResult(
-        ActivityResultContracts.StartActivityForResult()
-    ) { result ->
-        val callback = filePathCallback ?: return@registerForActivityResult
-        if (result.resultCode == RESULT_OK && result.data != null) {
+    // আপনার লোকাল XAMPP সার্ভারের আসল URL
+    private val serverUrl = "http://192.168.0.193/binnaguni/"
+
+    private val fileChooserLauncher =
+        registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
             val data = result.data
-            val clipData = data?.clipData
-            val uris: Array<Uri>? = when {
-                clipData != null -> Array(clipData.itemCount) { i -> clipData.getItemAt(i).uri }
-                data?.data != null -> arrayOf(data.data!!)
-                else -> null
-            }
-            callback.onReceiveValue(uris)
-        } else {
-            callback.onReceiveValue(null)
+            val results = if (result.resultCode == RESULT_OK && data != null) {
+                if (data.data != null) {
+                    arrayOf(data.data!!)
+                } else if (data.clipData != null) {
+                    Array(data.clipData!!.itemCount) { i -> data.clipData!!.getItemAt(i).uri }
+                } else null
+            } else null
+
+            filePathCallback?.onReceiveValue(results)
+            filePathCallback = null
         }
-        filePathCallback = null
-    }
 
     @SuppressLint("SetJavaScriptEnabled")
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+
+        // উপরের স্ট্যাটাস বারের রং সবুজ থিমের সাথে মিলানো
+        window.statusBarColor = Color.parseColor("#0B6E4F")
+
         setContentView(R.layout.activity_main)
 
         webView = findViewById(R.id.webView)
         progressBar = findViewById(R.id.progressBar)
-        swipeRefresh = findViewById(R.id.swipeRefresh)
-        errorLayout = findViewById(R.id.errorLayout)
         splashLayout = findViewById(R.id.splashLayout)
-        retryButton = findViewById(R.id.retryButton)
 
-        setupWebView()
-        setupListeners()
-        setupBackNavigation()
-
-        loadWebsite()
-
-        // ২ সেকেন্ড পর Splash Screen সরিয়ে মূল অ্যাপ দেখানো
-        Handler(Looper.getMainLooper()).postDelayed({
-            splashLayout.visibility = View.GONE
-        }, 2000)
-    }
-
-    @SuppressLint("SetJavaScriptEnabled")
-    private fun setupWebView() {
         val settings = webView.settings
         settings.javaScriptEnabled = true
         settings.domStorageEnabled = true
-        settings.databaseEnabled = true
-        settings.loadsImagesAutomatically = true
-        settings.useWideViewPort = true
-        settings.loadWithOverviewMode = true
-        settings.builtInZoomControls = false
-        settings.displayZoomControls = false
         settings.allowFileAccess = true
         settings.allowContentAccess = true
-        settings.cacheMode = WebSettings.LOAD_DEFAULT
-        settings.mixedContentMode = WebSettings.MIXED_CONTENT_COMPATIBILITY_MODE
-
-        // PHP Session ও Login ঠিকভাবে কাজ করার জন্য Cookie চালু
-        val cookieManager = CookieManager.getInstance()
-        cookieManager.setAcceptCookie(true)
-        cookieManager.setAcceptThirdPartyCookies(webView, true)
+        settings.loadWithOverviewMode = true
+        settings.useWideViewPort = true
+        settings.builtInZoomControls = true
+        settings.displayZoomControls = false
+        settings.mixedContentMode = WebSettings.MIXED_CONTENT_ALWAYS_ALLOW
 
         webView.webViewClient = object : WebViewClient() {
-            override fun shouldOverrideUrlLoading(
-                view: WebView?,
-                request: WebResourceRequest?
-            ): Boolean {
-                val url = request?.url?.toString() ?: return false
-                val targetHost = Uri.parse(serverUrl).host
-                val requestHost = request.url.host
-
-                // নিজের ওয়েবসাইটের লিংক WebView-তে এবং বাইরের লিংক ফোনের ব্রাউজারে ওপেন হবে
-                return if (requestHost != null && requestHost == targetHost) {
-                    false
-                } else {
-                    try {
-                        val intent = Intent(Intent.ACTION_VIEW, Uri.parse(url))
-                        startActivity(intent)
-                    } catch (e: Exception) {
-                        Toast.makeText(this@MainActivity, "লিংকটি খোলা যায়নি", Toast.LENGTH_SHORT).show()
-                    }
-                    true
-                }
+            override fun onPageStarted(view: WebView?, url: String?, favicon: Bitmap?) {
+                progressBar.visibility = View.VISIBLE
             }
 
             override fun onPageFinished(view: WebView?, url: String?) {
-                super.onPageFinished(view, url)
-                swipeRefresh.isRefreshing = false
-                CookieManager.getInstance().flush()
-                if (!hasError) {
-                    errorLayout.visibility = View.GONE
-                    webView.visibility = View.VISIBLE
-                }
+                progressBar.visibility = View.GONE
+                hideSplash()
             }
 
             override fun onReceivedError(
@@ -149,80 +87,43 @@ class MainActivity : AppCompatActivity() {
                 request: WebResourceRequest?,
                 error: WebResourceError?
             ) {
-                super.onReceivedError(view, request, error)
                 if (request?.isForMainFrame == true) {
-                    hasError = true
-                    showErrorScreen()
+                    hideSplash()
+                    val offlineHtml = """
+                        <html>
+                        <body style="font-family:sans-serif;text-align:center;padding:60px 20px;background:#f8f9fa;">
+                            <h2 style="color:#0B6E4F;">সংযোগ পাওয়া যায়নি</h2>
+                            <p style="color:#555;line-height:1.6;">আপনার পিসির XAMPP (Apache & MySQL) চালু আছে কি না এবং ফোন ও পিসি একই Wi-Fi তে কানেক্ট আছে কি না চেক করুন।</p>
+                            <button onclick="location.href='$serverUrl'" style="margin-top:20px;padding:12px 28px;font-size:16px;background:#0B6E4F;color:white;border:none;border-radius:8px;">
+                                আবার চেষ্টা করুন
+                            </button>
+                        </body>
+                        </html>
+                    """.trimIndent()
+                    webView.loadDataWithBaseURL(null, offlineHtml, "text/html", "UTF-8", null)
                 }
             }
         }
 
         webView.webChromeClient = object : WebChromeClient() {
-            override fun onProgressChanged(view: WebView?, newProgress: Int) {
-                if (newProgress < 100) {
-                    progressBar.visibility = View.VISIBLE
-                    progressBar.progress = newProgress
-                } else {
-                    progressBar.visibility = View.GONE
-                }
-            }
-
-            // File Upload (ছবি বা PDF আপলোড)
             override fun onShowFileChooser(
                 webView: WebView?,
-                callback: ValueCallback<Array<Uri>>?,
+                filePathCallback: ValueCallback<Array<Uri>>?,
                 fileChooserParams: FileChooserParams?
             ): Boolean {
-                filePathCallback?.onReceiveValue(null)
-                filePathCallback = callback
-                return try {
-                    val intent = fileChooserParams?.createIntent()
-                        ?: Intent(Intent.ACTION_GET_CONTENT).apply {
-                            addCategory(Intent.CATEGORY_OPENABLE)
-                            type = "*/*"
-                        }
-                    fileChooserLauncher.launch(intent)
-                    true
-                } catch (e: Exception) {
-                    filePathCallback = null
-                    Toast.makeText(this@MainActivity, "ফাইল সিলেক্ট করা যায়নি", Toast.LENGTH_SHORT).show()
-                    false
+                this@MainActivity.filePathCallback?.onReceiveValue(null)
+                this@MainActivity.filePathCallback = filePathCallback
+
+                val intent = Intent(Intent.ACTION_GET_CONTENT).apply {
+                    addCategory(Intent.CATEGORY_OPENABLE)
+                    type = "*/*"
                 }
+                fileChooserLauncher.launch(Intent.createChooser(intent, "ফাইল নির্বাচন করুন"))
+                return true
             }
         }
 
-        // File Download (Result PDF বা নোটিশ ডাউনলোড)
-        webView.setDownloadListener { url, userAgent, contentDisposition, mimeType, _ ->
-            try {
-                val request = DownloadManager.Request(Uri.parse(url))
-                request.setMimeType(mimeType)
-                request.addRequestHeader("User-Agent", userAgent)
-                request.addRequestHeader("Cookie", CookieManager.getInstance().getCookie(url))
-                request.setDescription("ফাইল ডাউনলোড হচ্ছে...")
-                val fileName = URLUtil.guessFileName(url, contentDisposition, mimeType)
-                request.setTitle(fileName)
-                request.setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED)
-                request.setDestinationInExternalPublicDir(Environment.DIRECTORY_DOWNLOADS, fileName)
-
-                val dm = getSystemService(Context.DOWNLOAD_SERVICE) as DownloadManager
-                dm.enqueue(request)
-                Toast.makeText(this, "ডাউনলোড শুরু হয়েছে: $fileName", Toast.LENGTH_SHORT).show()
-            } catch (e: Exception) {
-                Toast.makeText(this, "ডাউনলোড করা যায়নি", Toast.LENGTH_SHORT).show()
-            }
-        }
-    }
-
-    private fun setupListeners() {
-        swipeRefresh.setOnRefreshListener {
-            loadWebsite()
-        }
-        retryButton.setOnClickListener {
-            loadWebsite()
-        }
-    }
-
-    private fun setupBackNavigation() {
+        // ব্যাক বাটন হ্যান্ডলিং
         onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
             override fun handleOnBackPressed() {
                 if (webView.canGoBack()) {
@@ -232,34 +133,25 @@ class MainActivity : AppCompatActivity() {
                 }
             }
         })
+
+        // সর্বোচ্চ ২.৫ সেকেন্ড পর স্প্ল্যাশ স্ক্রিন অটো-হাইড (যাতে লোডিং আটকে না থাকে)
+        Handler(Looper.getMainLooper()).postDelayed({
+            hideSplash()
+        }, 2500)
+
+        webView.loadUrl(serverUrl)
     }
 
-    private fun loadWebsite() {
-        if (isNetworkAvailable()) {
-            hasError = false
-            errorLayout.visibility = View.GONE
-            webView.visibility = View.VISIBLE
-            if (webView.url == null) {
-                webView.loadUrl(serverUrl)
-            } else {
-                webView.reload()
-            }
-        } else {
-            showErrorScreen()
+    private fun hideSplash() {
+        if (!isSplashHidden) {
+            isSplashHidden = true
+            splashLayout.animate()
+                .alpha(0f)
+                .setDuration(400)
+                .withEndAction {
+                    splashLayout.visibility = View.GONE
+                }
+                .start()
         }
-    }
-
-    private fun showErrorScreen() {
-        swipeRefresh.isRefreshing = false
-        progressBar.visibility = View.GONE
-        webView.visibility = View.GONE
-        errorLayout.visibility = View.VISIBLE
-    }
-
-    private fun isNetworkAvailable(): Boolean {
-        val cm = getSystemService(Context.CONNECTIVITY_SERVICE) as ConnectivityManager
-        val network = cm.activeNetwork ?: return false
-        val capabilities = cm.getNetworkCapabilities(network) ?: return false
-        return capabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)
     }
 }
