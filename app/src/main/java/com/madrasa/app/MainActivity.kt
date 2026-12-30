@@ -308,7 +308,6 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
-    // ওয়েব পেজকে মোবাইল অ্যাপের মতো দেখাতে অটো-CSS, Viewport ও ৪-কলাম গ্রিড মেনু ফিক্স
     private fun injectAppStyle(view: WebView?) {
         val js = """
             (function() {
@@ -335,21 +334,16 @@ class MainActivity : AppCompatActivity() {
                         input, textarea, select {
                             user-select: text !important;
                             -webkit-user-select: text !important;
-                            font-size: 16px !important;
+                            font-size: 15px !important;
                         }
                         body {
                             overscroll-behavior-y: none !important;
-                            overflow-x: auto !important;
+                            overflow-x: hidden !important;
                         }
 
-                        /* মোবাইল অ্যাডমিন প্যানেল ৪-কলাম গ্রিড (App-style Home) */
-                        @media (max-width: 768px) {
-                            .table-responsive, .card-body, table {
-                                max-width: 100% !important;
-                                overflow-x: auto !important;
-                            }
-
-                            /* মূল ড্যাশবোর্ডে সাইডবার ফুল স্ক্রিন গ্রিড হবে */
+                        /* মোবাইল পোর্ট্রেট ও ল্যান্ডস্কেপ উভয় অবস্থার ফিক্স (1200px পর্যন্ত) */
+                        @media (max-width: 1200px) {
+                            /* মূল মেনু পেজে সাইডবার ফুল স্ক্রিন গ্রিড হবে */
                             body.btqm-menu-page aside,
                             body.btqm-menu-page .sidebar,
                             body.btqm-menu-page nav.sidebar {
@@ -362,10 +356,9 @@ class MainActivity : AppCompatActivity() {
                                 z-index: 9999 !important;
                                 overflow-y: auto !important;
                                 background: #F4FAF7 !important;
-                                padding: 14px 10px 40px 10px !important;
+                                padding: 14px 10px 60px 10px !important;
                             }
 
-                            /* সাইডবারের ভেতরের টাইটেল/হেডার সুন্দর করা */
                             body.btqm-menu-page aside h2,
                             body.btqm-menu-page aside h3,
                             body.btqm-menu-page aside h4,
@@ -373,12 +366,12 @@ class MainActivity : AppCompatActivity() {
                             body.btqm-menu-page .sidebar-header {
                                 text-align: center !important;
                                 color: #0B6E4F !important;
-                                margin-bottom: 16px !important;
+                                margin-bottom: 14px !important;
                                 padding: 10px !important;
                                 border-bottom: 2px solid #D1FAE5 !important;
                             }
 
-                            /* মেনু আইটেমগুলোকে ৪ কলামে সাজানো (১ম রো-তে ৪টি, ২য় রো-তে ৪টি...) */
+                            /* ৪-কলাম গ্রিড মেনু */
                             body.btqm-menu-page aside ul,
                             body.btqm-menu-page .sidebar ul,
                             body.btqm-menu-page nav.sidebar ul,
@@ -400,7 +393,6 @@ class MainActivity : AppCompatActivity() {
                                 width: 100% !important;
                             }
 
-                            /* প্রতিটি মেনু বাটনকে ছোট বক্স কার্ডে রূপান্তর */
                             body.btqm-menu-page aside ul li a,
                             body.btqm-menu-page .sidebar ul li a,
                             body.btqm-menu-page nav.sidebar ul li a,
@@ -432,14 +424,37 @@ class MainActivity : AppCompatActivity() {
                                 margin: 0 !important;
                             }
 
-                            /* ব্যাকগ্রাউন্ডের মূল কনটেন্ট মেনু পেজে লুকানো থাকবে */
+                            /* লগআউট বাটন: গ্রিডের নিচে আলাদা লাল রঙের ফুল-উইডথ বাটন */
+                            body.btqm-menu-page aside ul li.btqm-logout-item,
+                            body.btqm-menu-page .sidebar ul li.btqm-logout-item,
+                            body.btqm-menu-page nav.sidebar ul li.btqm-logout-item,
+                            body.btqm-menu-page .sidebar .nav-item.btqm-logout-item {
+                                grid-column: 1 / -1 !important;
+                                margin-top: 14px !important;
+                            }
+                            body.btqm-menu-page li.btqm-logout-item a {
+                                flex-direction: row !important;
+                                min-height: 48px !important;
+                                background: #DC2626 !important;
+                                color: #FFFFFF !important;
+                                border: none !important;
+                                border-radius: 12px !important;
+                                font-size: 15px !important;
+                                gap: 8px !important;
+                                box-shadow: 0 3px 8px rgba(220, 38, 38, 0.25) !important;
+                            }
+                            body.btqm-menu-page li.btqm-logout-item a i {
+                                color: #FFFFFF !important;
+                                font-size: 18px !important;
+                            }
+
                             body.btqm-menu-page main,
                             body.btqm-menu-page .main-content,
                             body.btqm-menu-page .content-wrapper {
                                 display: none !important;
                             }
 
-                            /* সাব-পেজে (ভর্তি, শিক্ষার্থী, রেজাল্ট...) সাইডবার লুকিয়ে ফুল স্ক্রিন দেখাবে */
+                            /* ড্যাশবোর্ড ও সাব-পেজে সাইডবার লুকিয়ে ফুল স্ক্রিন কনটেন্ট দেখাবে */
                             body.btqm-content-page aside,
                             body.btqm-content-page .sidebar,
                             body.btqm-content-page nav.sidebar {
@@ -452,24 +467,97 @@ class MainActivity : AppCompatActivity() {
                                 width: 100% !important;
                                 max-width: 100% !important;
                                 margin-left: 0 !important;
-                                padding: 12px !important;
+                                padding: 8px !important;
+                            }
+
+                            /* পোর্ট্রেট অবস্থায় রেজাল্ট শিট, শিক্ষার্থী তালিকা, শিক্ষক তালিকা ও অ্যাডমিট কার্ড ছোট করে স্ক্রিনে ফিট করা */
+                            body.btqm-content-page .table-responsive,
+                            body.btqm-content-page .card-body {
+                                padding: 6px !important;
+                                max-width: 100% !important;
+                                overflow-x: auto !important;
+                            }
+                            body.btqm-content-page table {
+                                width: 100% !important;
+                                font-size: 10.5px !important;
+                                border-collapse: collapse !important;
+                            }
+                            body.btqm-content-page table th,
+                            body.btqm-content-page table td {
+                                padding: 4px 3px !important;
+                                font-size: 10.5px !important;
+                                line-height: 1.2 !important;
+                                word-break: break-word !important;
+                            }
+                            body.btqm-content-page .admit-card,
+                            body.btqm-content-page .result-sheet,
+                            body.btqm-content-page .print-area,
+                            body.btqm-content-page .card {
+                                max-width: 100% !important;
+                                width: 100% !important;
+                                margin: 0 auto 10px auto !important;
+                                font-size: 11px !important;
+                            }
+                            body.btqm-content-page img {
+                                max-width: 100% !important;
+                                height: auto !important;
+                            }
+                            body.btqm-content-page .btn {
+                                padding: 5px 8px !important;
+                                font-size: 11px !important;
                             }
                         }
                     `;
                     document.head.appendChild(style);
                 }
 
-                // ড্যাশবোর্ড/ইনডেক্স নাকি ভেতরের সাব-পেজ তা নির্ধারণ করা
+                // লগআউট আইটেমটি খুঁজে আলাদা লাল বাটনের ক্লাস বসানো
+                var allLinks = document.querySelectorAll('aside a, .sidebar a, nav.sidebar a');
+                allLinks.forEach(function(link) {
+                    var href = (link.getAttribute('href') || '').toLowerCase();
+                    var text = (link.innerText || '').trim();
+                    if (href.indexOf('logout') !== -1 || text.indexOf('লগআউট') !== -1 || text.toLowerCase().indexOf('logout') !== -1) {
+                        var li = link.closest('li');
+                        if (li) {
+                            li.classList.add('btqm-logout-item');
+                        }
+                    }
+                });
+
+                // স্মার্ট মেনু ও ড্যাশবোর্ড কন্ট্রোল
                 var url = window.location.href.toLowerCase();
                 if (url.indexOf('/admin/') !== -1 && url.indexOf('login.php') === -1) {
                     var isIndex = url.endsWith('/admin/') || url.endsWith('/admin/index.php') || url.endsWith('/admin/dashboard.php');
-                    if (isIndex) {
+                    var showContent = sessionStorage.getItem('btqm_show_dashboard') === '1';
+
+                    if (isIndex && !showContent) {
                         document.body.classList.add('btqm-menu-page');
                         document.body.classList.remove('btqm-content-page');
                     } else {
                         document.body.classList.add('btqm-content-page');
                         document.body.classList.remove('btqm-menu-page');
                     }
+                }
+
+                // ড্যাশবোর্ড বাটনে ক্লিক করার নির্ভরযোগ্য ইভেন্ট লিসেনার
+                if (!window.btqmClickBound) {
+                    window.btqmClickBound = true;
+                    document.addEventListener('click', function(e) {
+                        var link = e.target.closest('aside a, .sidebar a, nav.sidebar a');
+                        if (!link) return;
+                        var href = (link.getAttribute('href') || '').toLowerCase();
+                        var text = (link.innerText || '').trim();
+                        if (href.indexOf('logout') !== -1 || text.indexOf('লগআউট') !== -1) {
+                            sessionStorage.removeItem('btqm_show_dashboard');
+                            return;
+                        }
+                        if (text.indexOf('ড্যাশবোর্ড') !== -1 || href === '' || href === '#' || href.indexOf('index.php') !== -1 || href.indexOf('dashboard.php') !== -1) {
+                            e.preventDefault();
+                            sessionStorage.setItem('btqm_show_dashboard', '1');
+                            document.body.classList.remove('btqm-menu-page');
+                            document.body.classList.add('btqm-content-page');
+                        }
+                    }, true);
                 }
             })();
         """.trimIndent()
