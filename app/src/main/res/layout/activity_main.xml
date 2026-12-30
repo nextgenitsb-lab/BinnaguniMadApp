@@ -5,31 +5,70 @@
     android:layout_height="match_parent"
     android:background="#0B6E4F">
 
-    <!-- WebView Container -->
-    <RelativeLayout
+    <!-- WebView Container (With Top Back Bar) -->
+    <LinearLayout
         android:id="@+id/webContainer"
         android:layout_width="match_parent"
         android:layout_height="match_parent"
         android:background="#FFFFFF"
+        android:orientation="vertical"
         android:visibility="gone">
 
-        <WebView
-            android:id="@+id/webView"
+        <!-- App-style Top Bar with Back Button -->
+        <LinearLayout
+            android:id="@+id/topBar"
             android:layout_width="match_parent"
-            android:layout_height="match_parent" />
+            android:layout_height="52dp"
+            android:background="#0B6E4F"
+            android:gravity="center_vertical"
+            android:orientation="horizontal"
+            android:paddingLeft="8dp"
+            android:paddingRight="12dp">
+
+            <TextView
+                android:id="@+id/btnBack"
+                android:layout_width="wrap_content"
+                android:layout_height="36dp"
+                android:background="?android:attr/selectableItemBackgroundBorderless"
+                android:clickable="true"
+                android:focusable="true"
+                android:gravity="center"
+                android:paddingLeft="8dp"
+                android:paddingRight="12dp"
+                android:text="← ফিরে যান"
+                android:textColor="#FFFFFF"
+                android:textSize="15sp"
+                android:textStyle="bold" />
+
+            <TextView
+                android:id="@+id/tvPortalTitle"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:gravity="end"
+                android:text="BTQM Portal"
+                android:textColor="#D1FAE5"
+                android:textSize="14sp"
+                android:textStyle="bold" />
+        </LinearLayout>
 
         <ProgressBar
             android:id="@+id/progressBar"
             style="?android:attr/progressBarStyleHorizontal"
             android:layout_width="match_parent"
             android:layout_height="3dp"
-            android:layout_alignParentTop="true"
             android:indeterminate="true"
             android:indeterminateTint="#0B6E4F"
             android:visibility="gone" />
-    </RelativeLayout>
 
-    <!-- Screen 2: Premium Home Screen (Exact Design Match) -->
+        <WebView
+            android:id="@+id/webView"
+            android:layout_width="match_parent"
+            android:layout_height="0dp"
+            android:layout_weight="1" />
+    </LinearLayout>
+
+    <!-- Screen 2: Premium Home Screen -->
     <RelativeLayout
         android:id="@+id/roleLayout"
         android:layout_width="match_parent"
