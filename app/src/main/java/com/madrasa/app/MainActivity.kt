@@ -20,6 +20,7 @@ import android.webkit.WebViewClient
 import android.widget.LinearLayout
 import android.widget.ProgressBar
 import android.widget.RelativeLayout
+import android.widget.TextView
 import androidx.activity.OnBackPressedCallback
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
@@ -27,7 +28,7 @@ import androidx.cardview.widget.CardView
 
 class MainActivity : AppCompatActivity() {
 
-    private lateinit var webContainer: RelativeLayout
+    private lateinit var webContainer: LinearLayout
     private lateinit var webView: WebView
     private lateinit var progressBar: ProgressBar
     private lateinit var splashLayout: RelativeLayout
@@ -35,9 +36,12 @@ class MainActivity : AppCompatActivity() {
     private lateinit var roleLayout: RelativeLayout
     private lateinit var cardStudent: CardView
     private lateinit var cardAdmin: CardView
+    private lateinit var btnBack: TextView
+    private lateinit var tvPortalTitle: TextView
 
     private var filePathCallback: ValueCallback<Array<Uri>>? = null
     private var currentUrl = ""
+    private var isAnimating = false
 
     private val studentUrl = "http://192.168.0.193/binnaguni/student_login.php"
     private val adminUrl = "http://192.168.0.193/binnaguni/admin/login.php"
@@ -72,6 +76,8 @@ class MainActivity : AppCompatActivity() {
         roleLayout = findViewById(R.id.roleLayout)
         cardStudent = findViewById(R.id.cardStudent)
         cardAdmin = findViewById(R.id.cardAdmin)
+        btnBack = findViewById(R.id.btnBack)
+        tvPortalTitle = findViewById(R.id.tvPortalTitle)
 
         // ১ম স্ক্রিনের স্বাগতম অ্যানিমেশন
         splashContent.translationY = 40f
@@ -81,19 +87,22 @@ class MainActivity : AppCompatActivity() {
             .setDuration(900)
             .start()
 
-        // ২.৫ সেকেন্ড পর নতুন প্রিমিয়াম হোম স্ক্রিন দেখাবে
+        // ২.৫ সেকেন্ড পর স্লো-মোশনে প্রিমিয়াম হোম স্ক্রিন দেখাবে
         Handler(Looper.getMainLooper()).postDelayed({
+            roleLayout.alpha = 0f
             roleLayout.visibility = View.VISIBLE
+            roleLayout.animate().alpha(1f).setDuration(500).start()
+
             splashLayout.animate()
                 .alpha(0f)
-                .setDuration(450)
+                .setDuration(550)
                 .withEndAction {
                     splashLayout.visibility = View.GONE
                 }
                 .start()
         }, 2500)
 
-        // কুকিজ ও WebView সেটিংস (অ্যাপের মতো ফিক্সড ভিউ)
+        // কুকিজ ও WebView সেটিংস
         val cookieManager = CookieManager.getInstance()
         cookieManager.setAcceptCookie(true)
         cookieManager.setAcceptThirdPartyCookies(webView, true)
@@ -111,12 +120,9 @@ class MainActivity : AppCompatActivity() {
         settings.textZoom = 100
         settings.mixedContentMode = WebSettings.MIXED_CONTENT_ALWAYS_ALLOW
 
-        // স্ক্রলবার ও ওভার-স্ক্রল গ্লো বন্ধ করে অ্যাপের মতো স্মুথ ফিল
         webView.isVerticalScrollBarEnabled = false
         webView.isHorizontalScrollBarEnabled = false
         webView.overScrollMode = View.OVER_SCROLL_NEVER
-
-        // লং-প্রেস টেক্সট সিলেকশন বন্ধ
         webView.isLongClickable = false
         webView.setOnLongClickListener { true }
 
@@ -171,36 +177,137 @@ class MainActivity : AppCompatActivity() {
             }
         }
 
-        // বাটন ক্লিক অ্যাকশন
-        cardStudent.setOnClickListener { openPortal(studentUrl) }
-        cardAdmin.setOnClickListener { openPortal(adminUrl) }
+        // বাটন ক্লিক অ্যাকশন (হালকা প্রেস ও স্লো-মোশন অ্যানিমেশনসহ)
+        cardStudent.setOnClickListener {
+            animateButtonThenRun(it) {
+                openPortal(studentUrl, "Student Portal")
+            }
+        }
 
-        // ব্যাক বাটন হ্যান্ডলিং
+        cardAdmin.setOnClickListener {
+            animateButtonThenRun(it) {
+                openPortal(adminUrl, "Admin Portal")
+            }
+        }
+
+        // উপরের ব্যাক বাটন ক্লিক
+        btnBack.setOnClickListener {
+            animateButtonThenRun(it) {
+                handleBackAction()
+            }
+        }
+
+        // ফোনের হার্ডওয়্যার ব্যাক বাটন হ্যান্ডলিং
         onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
             override fun handleOnBackPressed() {
-                if (webContainer.visibility == View.VISIBLE) {
-                    if (webView.canGoBack()) {
-                        webView.goBack()
-                    } else {
-                        webContainer.visibility = View.GONE
-                        roleLayout.visibility = View.VISIBLE
-                    }
-                } else {
-                    finish()
-                }
+                handleBackAction()
             }
         })
     }
 
-    private fun openPortal(url: String) {
-        currentUrl = url
-        roleLayout.visibility = View.GONE
-        webContainer.visibility = View.VISIBLE
-        webView.clearHistory()
-        webView.loadUrl(url)
+    // বাটন ক্লিক করলে হালকা স্লো প্রেস-ইফেক্ট
+    private fun animateButtonThenRun(view: View, action: () -> Unit) {
+        if (isAnimating) return
+        view.animate()
+            .scaleX(0.95f)
+            .scaleY(0.95f)
+            .alpha(0.85f)
+            .setDuration(120)
+            .withEndAction {
+                view.animate()
+                    .scaleX(1f)
+                    .scaleY(1f)
+                    .alpha(1f)
+                    .setDuration(140)
+                    .withEndAction { action() }
+                    .start()
+            }
+            .start()
     }
 
-    // ওয়েব পেজকে মোবাইল অ্যাপের মতো দেখাতে অটো-CSS ও Viewport ইনজেকশন
+    // স্লো-মোশনে পোর্টাল ওপেন করা
+    private fun openPortal(url: String, title: String) {
+        if (isAnimating) return
+        isAnimating = true
+        currentUrl = url
+        tvPortalTitle.text = title
+        webView.clearHistory()
+        webView.loadUrl(url)
+
+        webContainer.alpha = 0f
+        webContainer.translationX = 80f
+        webContainer.visibility = View.VISIBLE
+
+        roleLayout.animate()
+            .alpha(0f)
+            .translationX(-60f)
+            .setDuration(420)
+            .withEndAction {
+                roleLayout.visibility = View.GONE
+                roleLayout.translationX = 0f
+            }
+            .start()
+
+        webContainer.animate()
+            .alpha(1f)
+            .translationX(0f)
+            .setDuration(450)
+            .withEndAction {
+                isAnimating = false
+            }
+            .start()
+    }
+
+    // ব্যাক বাটনের কাজ (আগের পেজ অথবা স্লো-মোশনে হোম স্ক্রিন)
+    private fun handleBackAction() {
+        if (isAnimating) return
+
+        if (webContainer.visibility == View.VISIBLE) {
+            if (webView.canGoBack()) {
+                webView.animate()
+                    .alpha(0.3f)
+                    .translationX(40f)
+                    .setDuration(200)
+                    .withEndAction {
+                        webView.goBack()
+                        webView.translationX = -30f
+                        webView.animate()
+                            .alpha(1f)
+                            .translationX(0f)
+                            .setDuration(300)
+                            .start()
+                    }
+                    .start()
+            } else {
+                isAnimating = true
+                roleLayout.alpha = 0f
+                roleLayout.translationX = -60f
+                roleLayout.visibility = View.VISIBLE
+
+                webContainer.animate()
+                    .alpha(0f)
+                    .translationX(80f)
+                    .setDuration(420)
+                    .withEndAction {
+                        webContainer.visibility = View.GONE
+                        webContainer.translationX = 0f
+                    }
+                    .start()
+
+                roleLayout.animate()
+                    .alpha(1f)
+                    .translationX(0f)
+                    .setDuration(450)
+                    .withEndAction {
+                        isAnimating = false
+                    }
+                    .start()
+            }
+        } else {
+            finish()
+        }
+    }
+
     private fun injectAppStyle(view: WebView?) {
         val js = """
             (function() {
