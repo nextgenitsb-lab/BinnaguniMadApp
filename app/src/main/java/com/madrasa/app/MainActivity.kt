@@ -17,6 +17,8 @@ import android.webkit.WebResourceRequest
 import android.webkit.WebSettings
 import android.webkit.WebView
 import android.webkit.WebViewClient
+import android.widget.Button
+import android.widget.LinearLayout
 import android.widget.ProgressBar
 import android.widget.RelativeLayout
 import androidx.activity.OnBackPressedCallback
@@ -25,14 +27,21 @@ import androidx.appcompat.app.AppCompatActivity
 
 class MainActivity : AppCompatActivity() {
 
+    private lateinit var webContainer: RelativeLayout
     private lateinit var webView: WebView
     private lateinit var progressBar: ProgressBar
     private lateinit var splashLayout: RelativeLayout
-    private var filePathCallback: ValueCallback<Array<Uri>>? = null
-    private var isSplashHidden = false
+    private lateinit var splashContent: LinearLayout
+    private lateinit var roleLayout: LinearLayout
+    private lateinit var btnStudents: Button
+    private lateinit var btnAdmin: Button
 
-    // অ্যাপ ওপেন হলেই প্রথমে লগইন পেজ লোড হবে (আপনার ফাইল admin ফোল্ডারে হলে শেষে /admin/login.php লিখবেন)
-    private val serverUrl = "http://192.168.0.193/binnaguni/admin/login.php"
+    private var filePathCallback: ValueCallback<Array<Uri>>? = null
+    private var currentUrl = ""
+
+    // দুটি আলাদা লগইন লিংক
+    private val studentUrl = "http://192.168.0.193/binnaguni/student_login.php"
+    private val adminUrl = "http://192.168.0.193/binnaguni/admin/login.php"
 
     private val fileChooserLauncher =
         registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
@@ -53,16 +62,39 @@ class MainActivity : AppCompatActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
 
-        // উপরের স্ট্যাটাস বারের রং সবুজ থিমের সাথে মিলানো
         window.statusBarColor = Color.parseColor("#0B6E4F")
-
         setContentView(R.layout.activity_main)
 
+        webContainer = findViewById(R.id.webContainer)
         webView = findViewById(R.id.webView)
         progressBar = findViewById(R.id.progressBar)
         splashLayout = findViewById(R.id.splashLayout)
+        splashContent = findViewById(R.id.splashContent)
+        roleLayout = findViewById(R.id.roleLayout)
+        btnStudents = findViewById(R.id.btnStudents)
+        btnAdmin = findViewById(R.id.btnAdmin)
 
-        // লগইন সেশন ও কুকিজ মনে রাখার জন্য
+        // ১ম স্ক্রিনের স্বাগতম অ্যানিমেশন
+        splashContent.translationY = 40f
+        splashContent.animate()
+            .alpha(1f)
+            .translationY(0f)
+            .setDuration(900)
+            .start()
+
+        // ২.৫ সেকেন্ড পর ২য় স্ক্রিন (Logo + 2 Buttons) দেখাবে
+        Handler(Looper.getMainLooper()).postDelayed({
+            roleLayout.visibility = View.VISIBLE
+            splashLayout.animate()
+                .alpha(0f)
+                .setDuration(450)
+                .withEndAction {
+                    splashLayout.visibility = View.GONE
+                }
+                .start()
+        }, 2500)
+
+        // কুকিজ ও WebView সেটিংস
         val cookieManager = CookieManager.getInstance()
         cookieManager.setAcceptCookie(true)
         cookieManager.setAcceptThirdPartyCookies(webView, true)
@@ -86,7 +118,6 @@ class MainActivity : AppCompatActivity() {
             override fun onPageFinished(view: WebView?, url: String?) {
                 progressBar.visibility = View.GONE
                 CookieManager.getInstance().flush()
-                hideSplash()
             }
 
             override fun onReceivedError(
@@ -95,13 +126,12 @@ class MainActivity : AppCompatActivity() {
                 error: WebResourceError?
             ) {
                 if (request?.isForMainFrame == true) {
-                    hideSplash()
                     val offlineHtml = """
                         <html>
                         <body style="font-family:sans-serif;text-align:center;padding:60px 20px;background:#f8f9fa;">
                             <h2 style="color:#0B6E4F;">সংযোগ পাওয়া যায়নি</h2>
                             <p style="color:#555;line-height:1.6;">আপনার পিসির XAMPP (Apache & MySQL) চালু আছে কি না এবং ফোন ও পিসি একই Wi-Fi তে কানেক্ট আছে কি না চেক করুন।</p>
-                            <button onclick="location.href='$serverUrl'" style="margin-top:20px;padding:12px 28px;font-size:16px;background:#0B6E4F;color:white;border:none;border-radius:8px;">
+                            <button onclick="location.href='$currentUrl'" style="margin-top:20px;padding:12px 28px;font-size:16px;background:#0B6E4F;color:white;border:none;border-radius:8px;">
                                 আবার চেষ্টা করুন
                             </button>
                         </body>
@@ -130,35 +160,32 @@ class MainActivity : AppCompatActivity() {
             }
         }
 
-        // ব্যাক বাটন হ্যান্ডলিং
+        // বাটন ক্লিক অ্যাকশন
+        btnStudents.setOnClickListener { openPortal(studentUrl) }
+        btnAdmin.setOnClickListener { openPortal(adminUrl) }
+
+        // ব্যাক বাটন চাপলে আগের পেজ বা ২টি অপশনের স্ক্রিনে ফিরে আসবে
         onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
             override fun handleOnBackPressed() {
-                if (webView.canGoBack()) {
-                    webView.goBack()
+                if (webContainer.visibility == View.VISIBLE) {
+                    if (webView.canGoBack()) {
+                        webView.goBack()
+                    } else {
+                        webContainer.visibility = View.GONE
+                        roleLayout.visibility = View.VISIBLE
+                    }
                 } else {
                     finish()
                 }
             }
         })
-
-        // সর্বোচ্চ ২.৫ সেকেন্ড পর স্প্ল্যাশ স্ক্রিন অটো-হাইড
-        Handler(Looper.getMainLooper()).postDelayed({
-            hideSplash()
-        }, 2500)
-
-        webView.loadUrl(serverUrl)
     }
 
-    private fun hideSplash() {
-        if (!isSplashHidden) {
-            isSplashHidden = true
-            splashLayout.animate()
-                .alpha(0f)
-                .setDuration(400)
-                .withEndAction {
-                    splashLayout.visibility = View.GONE
-                }
-                .start()
-        }
+    private fun openPortal(url: String) {
+        currentUrl = url
+        roleLayout.visibility = View.GONE
+        webContainer.visibility = View.VISIBLE
+        webView.clearHistory()
+        webView.loadUrl(url)
     }
 }
