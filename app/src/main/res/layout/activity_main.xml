@@ -5,7 +5,7 @@
     android:layout_height="match_parent"
     android:background="#0B6E4F">
 
-    <!-- WebView Container (With Top Back Bar) -->
+    <!-- WebView Container (With Top Back Bar, Menu, Print & Pull-to-Refresh) -->
     <LinearLayout
         android:id="@+id/webContainer"
         android:layout_width="match_parent"
@@ -14,7 +14,7 @@
         android:orientation="vertical"
         android:visibility="gone">
 
-        <!-- App-style Top Bar with Back Button -->
+        <!-- App-style Top Bar -->
         <LinearLayout
             android:id="@+id/topBar"
             android:layout_width="match_parent"
@@ -22,8 +22,8 @@
             android:background="#0B6E4F"
             android:gravity="center_vertical"
             android:orientation="horizontal"
-            android:paddingLeft="8dp"
-            android:paddingRight="12dp">
+            android:paddingLeft="6dp"
+            android:paddingRight="8dp">
 
             <TextView
                 android:id="@+id/btnBack"
@@ -34,21 +34,56 @@
                 android:focusable="true"
                 android:gravity="center"
                 android:paddingLeft="8dp"
-                android:paddingRight="12dp"
-                android:text="← ফিরে যান"
+                android:paddingRight="10dp"
+                android:text="← ব্যাক"
                 android:textColor="#FFFFFF"
-                android:textSize="15sp"
+                android:textSize="14sp"
                 android:textStyle="bold" />
+
+            <TextView
+                android:id="@+id/btnMainMenu"
+                android:layout_width="wrap_content"
+                android:layout_height="34dp"
+                android:layout_marginLeft="4dp"
+                android:background="#15803D"
+                android:clickable="true"
+                android:focusable="true"
+                android:gravity="center"
+                android:paddingLeft="10dp"
+                android:paddingRight="10dp"
+                android:text="☰ মেইন মেনু"
+                android:textColor="#FFFFFF"
+                android:textSize="13sp"
+                android:textStyle="bold"
+                android:visibility="gone" />
 
             <TextView
                 android:id="@+id/tvPortalTitle"
                 android:layout_width="0dp"
                 android:layout_height="wrap_content"
                 android:layout_weight="1"
+                android:ellipsize="end"
                 android:gravity="end"
+                android:maxLines="1"
+                android:paddingRight="8dp"
                 android:text="BTQM Portal"
                 android:textColor="#D1FAE5"
-                android:textSize="14sp"
+                android:textSize="13sp"
+                android:textStyle="bold" />
+
+            <TextView
+                android:id="@+id/btnPrint"
+                android:layout_width="wrap_content"
+                android:layout_height="34dp"
+                android:background="#D97706"
+                android:clickable="true"
+                android:focusable="true"
+                android:gravity="center"
+                android:paddingLeft="10dp"
+                android:paddingRight="10dp"
+                android:text="🖨 প্রিন্ট"
+                android:textColor="#FFFFFF"
+                android:textSize="12sp"
                 android:textStyle="bold" />
         </LinearLayout>
 
@@ -61,11 +96,17 @@
             android:indeterminateTint="#0B6E4F"
             android:visibility="gone" />
 
-        <WebView
-            android:id="@+id/webView"
+        <androidx.swiperefreshlayout.widget.SwipeRefreshLayout
+            android:id="@+id/swipeRefresh"
             android:layout_width="match_parent"
             android:layout_height="0dp"
-            android:layout_weight="1" />
+            android:layout_weight="1">
+
+            <WebView
+                android:id="@+id/webView"
+                android:layout_width="match_parent"
+                android:layout_height="match_parent" />
+        </androidx.swiperefreshlayout.widget.SwipeRefreshLayout>
     </LinearLayout>
 
     <!-- Screen 2: Premium Home Screen -->
@@ -91,14 +132,12 @@
                 android:paddingRight="24dp"
                 android:paddingBottom="32dp">
 
-                <!-- Madrasa Logo -->
                 <ImageView
                     android:layout_width="120dp"
                     android:layout_height="120dp"
                     android:contentDescription="BTQM Logo"
                     android:src="@drawable/ic_launcher" />
 
-                <!-- BTQM Title -->
                 <TextView
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
@@ -109,7 +148,6 @@
                     android:textSize="34sp"
                     android:textStyle="bold" />
 
-                <!-- Madrasa Name -->
                 <TextView
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
@@ -120,7 +158,6 @@
                     android:textSize="18sp"
                     android:textStyle="bold" />
 
-                <!-- Address -->
                 <TextView
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
@@ -131,7 +168,6 @@
                     android:textSize="14sp"
                     android:textStyle="bold" />
 
-                <!-- Greeting Card: আসসালামু আলাইকুম -->
                 <LinearLayout
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
@@ -178,7 +214,6 @@
                     </LinearLayout>
                 </LinearLayout>
 
-                <!-- Button 1: Student Portal -->
                 <androidx.cardview.widget.CardView
                     android:id="@+id/cardStudent"
                     android:layout_width="match_parent"
@@ -246,7 +281,6 @@
                     </LinearLayout>
                 </androidx.cardview.widget.CardView>
 
-                <!-- Button 2: Admin Portal -->
                 <androidx.cardview.widget.CardView
                     android:id="@+id/cardAdmin"
                     android:layout_width="match_parent"
@@ -314,7 +348,6 @@
                     </LinearLayout>
                 </androidx.cardview.widget.CardView>
 
-                <!-- Footer Copyright -->
                 <TextView
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
