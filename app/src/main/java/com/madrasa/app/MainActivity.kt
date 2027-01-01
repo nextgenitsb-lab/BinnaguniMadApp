@@ -500,6 +500,7 @@ class MainActivity : AppCompatActivity() {
                 }
 
                 if (!hasLogout) {
+                    sessionStorage.removeItem('btqm_st_open');
                     return;
                 }
 
@@ -529,9 +530,13 @@ class MainActivity : AppCompatActivity() {
                             -webkit-tap-highlight-color: transparent !important;
                             box-sizing: border-box !important;
                         }
-                        body {
-                            overscroll-behavior-y: contain !important;
+                        html, body {
+                            width: 100% !important;
+                            max-width: 100vw !important;
                             overflow-x: hidden !important;
+                            margin: 0 !important;
+                            padding: 0 !important;
+                            overscroll-behavior-y: contain !important;
                             font-size: 12.5px !important;
                         }
                         @media screen and (max-width: 1200px) {
@@ -593,10 +598,41 @@ class MainActivity : AppCompatActivity() {
                             body.btqm-menu-page .content-wrapper {
                                 display: none !important;
                             }
+
+                            /* অ্যাডমিন ড্যাশবোর্ড ও সাব-পেজগুলো যেন ডানদিকে কেটে না যায় */
                             body.btqm-content-page aside,
                             body.btqm-content-page .sidebar,
                             body.btqm-content-page nav.sidebar {
                                 display: none !important;
+                            }
+                            body.btqm-content-page main,
+                            body.btqm-content-page .main-content,
+                            body.btqm-content-page .content-wrapper,
+                            body.btqm-content-page .flex-grow-1,
+                            body.btqm-content-page .container,
+                            body.btqm-content-page .container-fluid {
+                                width: 100% !important;
+                                max-width: 100vw !important;
+                                min-width: 0 !important;
+                                margin-left: 0 !important;
+                                margin-right: 0 !important;
+                                padding-left: 6px !important;
+                                padding-right: 6px !important;
+                                overflow-x: hidden !important;
+                            }
+                            body.btqm-content-page .row {
+                                margin-left: 0 !important;
+                                margin-right: 0 !important;
+                                max-width: 100% !important;
+                            }
+                            body.btqm-content-page .card,
+                            body.btqm-content-page .dash-hero,
+                            body.btqm-content-page .hero-banner,
+                            body.btqm-content-page form,
+                            body.btqm-content-page input,
+                            body.btqm-content-page select,
+                            body.btqm-content-page textarea {
+                                max-width: 100% !important;
                             }
 
                             /* স্টুডেন্ট প্যানেল: ৩-কলামের ছোট স্কয়ার কার্ড গ্রিড */
@@ -635,8 +671,6 @@ class MainActivity : AppCompatActivity() {
                                 font-size: 20px !important;
                                 margin: 0 !important;
                             }
-
-                            /* স্টুডেন্ট ব্যানার ও ইমেজ কম্প্যাক্ট করা যাতে এক স্ক্রিনে সব এঁটে যায় */
                             .btqm-st-menu-part img {
                                 max-height: 135px !important;
                                 width: 100% !important;
@@ -660,9 +694,18 @@ class MainActivity : AppCompatActivity() {
                                 margin-top: 6px !important;
                             }
 
+                            /* টেবিল শুধু নিজের বক্সের ভেতরেই স্ক্রল হবে, পুরো পেজ বড় করবে না */
                             .table-responsive {
+                                display: block !important;
                                 width: 100% !important;
+                                max-width: 100% !important;
                                 overflow-x: auto !important;
+                                -webkit-overflow-scrolling: touch !important;
+                            }
+                            table {
+                                width: max-content !important;
+                                min-width: 100% !important;
+                                border-collapse: collapse !important;
                             }
                             table th, table td {
                                 white-space: nowrap !important;
@@ -690,6 +733,7 @@ class MainActivity : AppCompatActivity() {
                             el.dataset.btqmLogoutBound = '1';
                             el.addEventListener('click', function() {
                                 sessionStorage.removeItem('btqm_show_dashboard');
+                                sessionStorage.removeItem('btqm_st_open');
                                 if (window.BTQMAndroid && window.BTQMAndroid.onLogoutClicked) {
                                     window.BTQMAndroid.onLogoutClicked();
                                 }
@@ -698,65 +742,70 @@ class MainActivity : AppCompatActivity() {
                     }
                 });
 
-                // স্টুডেন্ট প্যানেল ৩-কলাম গ্রিড ও আলাদা স্ক্রিন লজিক
+                // স্টুডেন্ট প্যানেল ৩-কলাম গ্রিড ও আলাদা স্ক্রিন লজিক (পেজ রিলোড হলেও কাজ করবে)
                 if (!isAdmin && curUrl.indexOf('student') !== -1) {
                     var menuTexts = ['প্রোফাইল ও ভর্তি ফর্ম', 'ফলাফল', 'অ্যাডমিট কার্ড', 'রুটিন', 'নোটিশ বোর্ড', 'অভিযোগ বক্স'];
-                    var detailSection = document.querySelector('.tab-content');
-                    if (!detailSection) {
-                        var allCards = Array.from(document.querySelectorAll('.card, section, div'));
-                        detailSection = allCards.find(function(el) {
-                            var t = (el.innerText || '').trim();
-                            return t.indexOf('প্রোফাইল ও ভর্তি তথ্য') === 0 || (t.indexOf('প্রোফাইল ও ভর্তি তথ্য') !== -1 && el.children.length >= 2 && el.classList.contains('card'));
-                        });
-                    }
 
-                    // মেনু বাটনগুলোর প্যারেন্ট গ্রিড খুঁজে .btqm-st-grid ক্লাস বসানো
                     var allNavBtns = Array.from(document.querySelectorAll('a, button, .card'));
                     var firstMenuBtn = allNavBtns.find(function(btn) {
                         var t = (btn.innerText || '').trim();
                         return t === 'প্রোফাইল ও ভর্তি ফর্ম' || (t.indexOf('প্রোফাইল ও ভর্তি ফর্ম') !== -1 && t.length < 35);
                     });
+
+                    var gridContainer = null;
                     if (firstMenuBtn) {
-                        var gridContainer = firstMenuBtn.closest('.row, .grid, .nav, .nav-pills, .nav-tabs');
+                        gridContainer = firstMenuBtn.closest('.row, .grid, .nav, .nav-pills, .nav-tabs');
                         if (gridContainer && !gridContainer.classList.contains('btqm-st-grid')) {
                             gridContainer.classList.add('btqm-st-grid');
                         }
                     }
 
-                    if (detailSection) {
-                        detailSection.classList.add('btqm-st-detail');
-                        var prev = detailSection.previousElementSibling;
+                    if (gridContainer) {
+                        var prev = gridContainer.previousElementSibling;
                         while (prev) {
-                            if (!prev.classList.contains('btqm-st-grid')) {
-                                prev.classList.add('btqm-st-menu-part');
-                            }
+                            prev.classList.add('btqm-st-menu-part');
                             prev = prev.previousElementSibling;
                         }
+                        var next = gridContainer.nextElementSibling;
+                        while (next) {
+                            if (next.tagName !== 'SCRIPT' && next.tagName !== 'STYLE') {
+                                next.classList.add('btqm-st-detail');
+                            }
+                            next = next.nextElementSibling;
+                        }
+                    }
+
+                    if (sessionStorage.getItem('btqm_st_open') === '1') {
+                        document.body.classList.remove('btqm-student-menu');
+                        document.body.classList.add('btqm-student-detail');
+                    } else {
                         document.body.classList.add('btqm-student-menu');
                         document.body.classList.remove('btqm-student-detail');
-
-                        window.btqmStudentShowMenu = function() {
-                            document.body.classList.add('btqm-student-menu');
-                            document.body.classList.remove('btqm-student-detail');
-                            window.scrollTo({top: 0, behavior: 'smooth'});
-                        };
-
-                        var clickable = document.querySelectorAll('a, button, .card');
-                        clickable.forEach(function(btn) {
-                            var t = (btn.innerText || '').trim();
-                            var isMenuBtn = menuTexts.some(function(m) { return t === m || (t.indexOf(m) !== -1 && t.length < 40); });
-                            if (isMenuBtn && !btn.dataset.btqmStBound) {
-                                btn.dataset.btqmStBound = '1';
-                                btn.addEventListener('click', function() {
-                                    setTimeout(function() {
-                                        document.body.classList.remove('btqm-student-menu');
-                                        document.body.classList.add('btqm-student-detail');
-                                        window.scrollTo({top: 0, behavior: 'smooth'});
-                                    }, 80);
-                                });
-                            }
-                        });
                     }
+
+                    window.btqmStudentShowMenu = function() {
+                        sessionStorage.removeItem('btqm_st_open');
+                        document.body.classList.add('btqm-student-menu');
+                        document.body.classList.remove('btqm-student-detail');
+                        window.scrollTo({top: 0, behavior: 'smooth'});
+                    };
+
+                    var clickable = document.querySelectorAll('a, button, .card');
+                    clickable.forEach(function(btn) {
+                        var t = (btn.innerText || '').trim();
+                        var isMenuBtn = menuTexts.some(function(m) { return t === m || (t.indexOf(m) !== -1 && t.length < 40); });
+                        if (isMenuBtn && !btn.dataset.btqmStBound) {
+                            btn.dataset.btqmStBound = '1';
+                            btn.addEventListener('click', function() {
+                                sessionStorage.setItem('btqm_st_open', '1');
+                                setTimeout(function() {
+                                    document.body.classList.remove('btqm-student-menu');
+                                    document.body.classList.add('btqm-student-detail');
+                                    window.scrollTo({top: 0, behavior: 'smooth'});
+                                }, 80);
+                            });
+                        }
+                    });
                 }
 
                 // অ্যাডমিন পোর্টাল মেনু/ড্যাশবোর্ড কন্ট্রোল
