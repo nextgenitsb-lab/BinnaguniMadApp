@@ -5,7 +5,7 @@
     android:layout_height="match_parent"
     android:background="#0B6E4F">
 
-    <!-- WebView Container (With Top Back Bar, Menu, Print & Pull-to-Refresh) -->
+    <!-- WebView Container -->
     <LinearLayout
         android:id="@+id/webContainer"
         android:layout_width="match_parent"
@@ -14,7 +14,7 @@
         android:orientation="vertical"
         android:visibility="gone">
 
-        <!-- App-style Top Bar -->
+        <!-- App-style Top Bar (Print button removed) -->
         <LinearLayout
             android:id="@+id/topBar"
             android:layout_width="match_parent"
@@ -23,7 +23,7 @@
             android:gravity="center_vertical"
             android:orientation="horizontal"
             android:paddingLeft="6dp"
-            android:paddingRight="8dp">
+            android:paddingRight="12dp">
 
             <TextView
                 android:id="@+id/btnBack"
@@ -65,25 +65,9 @@
                 android:ellipsize="end"
                 android:gravity="end"
                 android:maxLines="1"
-                android:paddingRight="8dp"
                 android:text="BTQM Portal"
                 android:textColor="#D1FAE5"
-                android:textSize="13sp"
-                android:textStyle="bold" />
-
-            <TextView
-                android:id="@+id/btnPrint"
-                android:layout_width="wrap_content"
-                android:layout_height="34dp"
-                android:background="#D97706"
-                android:clickable="true"
-                android:focusable="true"
-                android:gravity="center"
-                android:paddingLeft="10dp"
-                android:paddingRight="10dp"
-                android:text="🖨 প্রিন্ট"
-                android:textColor="#FFFFFF"
-                android:textSize="12sp"
+                android:textSize="14sp"
                 android:textStyle="bold" />
         </LinearLayout>
 
