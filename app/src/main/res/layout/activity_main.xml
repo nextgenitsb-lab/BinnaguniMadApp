@@ -14,7 +14,7 @@
         android:orientation="vertical"
         android:visibility="gone">
 
-        <!-- App-style Top Bar (Print button removed) -->
+        <!-- App-style Top Bar -->
         <LinearLayout
             android:id="@+id/topBar"
             android:layout_width="match_parent"
@@ -51,7 +51,7 @@
                 android:gravity="center"
                 android:paddingLeft="10dp"
                 android:paddingRight="10dp"
-                android:text="☰ মেইন মেনু"
+                android:text="☰ মেনু"
                 android:textColor="#FFFFFF"
                 android:textSize="13sp"
                 android:textStyle="bold"
@@ -93,7 +93,7 @@
         </androidx.swiperefreshlayout.widget.SwipeRefreshLayout>
     </LinearLayout>
 
-    <!-- Screen 2: Premium Home Screen -->
+    <!-- Screen 2: Compact Home Screen -->
     <RelativeLayout
         android:id="@+id/roleLayout"
         android:layout_width="match_parent"
@@ -111,25 +111,25 @@
                 android:layout_height="wrap_content"
                 android:gravity="center_horizontal"
                 android:orientation="vertical"
-                android:paddingLeft="24dp"
-                android:paddingTop="48dp"
-                android:paddingRight="24dp"
-                android:paddingBottom="32dp">
+                android:paddingLeft="22dp"
+                android:paddingTop="30dp"
+                android:paddingRight="22dp"
+                android:paddingBottom="24dp">
 
                 <ImageView
-                    android:layout_width="120dp"
-                    android:layout_height="120dp"
+                    android:layout_width="100dp"
+                    android:layout_height="100dp"
                     android:contentDescription="BTQM Logo"
                     android:src="@drawable/ic_launcher" />
 
                 <TextView
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:layout_marginTop="12dp"
+                    android:layout_marginTop="8dp"
                     android:letterSpacing="0.06"
                     android:text="BTQM"
                     android:textColor="#0B6E4F"
-                    android:textSize="34sp"
+                    android:textSize="30sp"
                     android:textStyle="bold" />
 
                 <TextView
@@ -139,39 +139,39 @@
                     android:gravity="center"
                     android:text="বিন্নাগুনী তাহ্‌ফিজুল কুরআন মাদ্‌রাসা"
                     android:textColor="#1E293B"
-                    android:textSize="18sp"
+                    android:textSize="17sp"
                     android:textStyle="bold" />
 
                 <TextView
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:layout_marginTop="4dp"
-                    android:layout_marginBottom="24dp"
-                    android:text="সেনবাগ, নোয়াখালী"
+                    android:layout_marginTop="2dp"
+                    android:layout_marginBottom="18dp"
+                    android:text="সেনবাগ, নোয়াখালী"
                     android:textColor="#334155"
-                    android:textSize="14sp"
+                    android:textSize="13sp"
                     android:textStyle="bold" />
 
                 <LinearLayout
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:layout_marginBottom="18dp"
+                    android:layout_marginBottom="16dp"
                     android:background="#E0F2E9"
                     android:gravity="center_vertical"
                     android:orientation="horizontal"
-                    android:padding="16dp">
+                    android:padding="14dp">
 
                     <ImageView
-                        android:layout_width="40dp"
-                        android:layout_height="40dp"
+                        android:layout_width="36dp"
+                        android:layout_height="36dp"
                         android:src="@android:drawable/ic_dialog_info"
                         app:tint="#0B6E4F" />
 
                     <View
                         android:layout_width="1.5dp"
-                        android:layout_height="38dp"
-                        android:layout_marginLeft="14dp"
-                        android:layout_marginRight="14dp"
+                        android:layout_height="34dp"
+                        android:layout_marginLeft="12dp"
+                        android:layout_marginRight="12dp"
                         android:background="#94A3B8" />
 
                     <LinearLayout
@@ -185,7 +185,7 @@
                             android:layout_height="wrap_content"
                             android:text="আসসালামু আলাইকুম"
                             android:textColor="#0B6E4F"
-                            android:textSize="18sp"
+                            android:textSize="17sp"
                             android:textStyle="bold" />
 
                         <TextView
@@ -194,7 +194,7 @@
                             android:layout_marginTop="2dp"
                             android:text="মাদরাসার ডিজিটাল ব্যবস্থাপনা সিস্টেমে আপনাকে স্বাগতম।"
                             android:textColor="#334155"
-                            android:textSize="12sp" />
+                            android:textSize="11.5sp" />
                     </LinearLayout>
                 </LinearLayout>
 
@@ -202,12 +202,12 @@
                     android:id="@+id/cardStudent"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:layout_marginBottom="16dp"
+                    android:layout_marginBottom="14dp"
                     android:clickable="true"
                     android:focusable="true"
                     android:foreground="?android:attr/selectableItemBackground"
                     app:cardBackgroundColor="#0B6E4F"
-                    app:cardCornerRadius="16dp"
+                    app:cardCornerRadius="14dp"
                     app:cardElevation="4dp">
 
                     <LinearLayout
@@ -215,19 +215,19 @@
                         android:layout_height="wrap_content"
                         android:gravity="center_vertical"
                         android:orientation="horizontal"
-                        android:padding="18dp">
+                        android:padding="15dp">
 
                         <ImageView
-                            android:layout_width="38dp"
-                            android:layout_height="38dp"
+                            android:layout_width="34dp"
+                            android:layout_height="34dp"
                             android:src="@android:drawable/ic_menu_myplaces"
                             app:tint="#FFFFFF" />
 
                         <View
                             android:layout_width="1dp"
-                            android:layout_height="40dp"
-                            android:layout_marginLeft="14dp"
-                            android:layout_marginRight="14dp"
+                            android:layout_height="36dp"
+                            android:layout_marginLeft="12dp"
+                            android:layout_marginRight="12dp"
                             android:background="#80FFFFFF" />
 
                         <LinearLayout
@@ -241,7 +241,7 @@
                                 android:layout_height="wrap_content"
                                 android:text="Student Portal"
                                 android:textColor="#FFFFFF"
-                                android:textSize="19sp"
+                                android:textSize="18sp"
                                 android:textStyle="bold" />
 
                             <TextView
@@ -250,17 +250,17 @@
                                 android:layout_marginTop="2dp"
                                 android:text="শিক্ষার্থীদের তথ্য ও ফলাফল দেখতে প্রবেশ করুন"
                                 android:textColor="#D1FAE5"
-                                android:textSize="12sp" />
+                                android:textSize="11.5sp" />
                         </LinearLayout>
 
                         <TextView
-                            android:layout_width="30dp"
-                            android:layout_height="30dp"
+                            android:layout_width="28dp"
+                            android:layout_height="28dp"
                             android:background="#FFFFFF"
                             android:gravity="center"
                             android:text="➔"
                             android:textColor="#0B6E4F"
-                            android:textSize="16sp"
+                            android:textSize="15sp"
                             android:textStyle="bold" />
                     </LinearLayout>
                 </androidx.cardview.widget.CardView>
@@ -269,12 +269,12 @@
                     android:id="@+id/cardAdmin"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:layout_marginBottom="36dp"
+                    android:layout_marginBottom="28dp"
                     android:clickable="true"
                     android:focusable="true"
                     android:foreground="?android:attr/selectableItemBackground"
                     app:cardBackgroundColor="#1E293B"
-                    app:cardCornerRadius="16dp"
+                    app:cardCornerRadius="14dp"
                     app:cardElevation="4dp">
 
                     <LinearLayout
@@ -282,19 +282,19 @@
                         android:layout_height="wrap_content"
                         android:gravity="center_vertical"
                         android:orientation="horizontal"
-                        android:padding="18dp">
+                        android:padding="15dp">
 
                         <ImageView
-                            android:layout_width="38dp"
-                            android:layout_height="38dp"
+                            android:layout_width="34dp"
+                            android:layout_height="34dp"
                             android:src="@android:drawable/ic_lock_idle_lock"
                             app:tint="#FFFFFF" />
 
                         <View
                             android:layout_width="1dp"
-                            android:layout_height="40dp"
-                            android:layout_marginLeft="14dp"
-                            android:layout_marginRight="14dp"
+                            android:layout_height="36dp"
+                            android:layout_marginLeft="12dp"
+                            android:layout_marginRight="12dp"
                             android:background="#80FFFFFF" />
 
                         <LinearLayout
@@ -308,7 +308,7 @@
                                 android:layout_height="wrap_content"
                                 android:text="Admin Portal"
                                 android:textColor="#FFFFFF"
-                                android:textSize="19sp"
+                                android:textSize="18sp"
                                 android:textStyle="bold" />
 
                             <TextView
@@ -317,17 +317,17 @@
                                 android:layout_marginTop="2dp"
                                 android:text="মাদরাসার প্রশাসনিক কার্যক্রম পরিচালনা করুন"
                                 android:textColor="#CBD5E1"
-                                android:textSize="12sp" />
+                                android:textSize="11.5sp" />
                         </LinearLayout>
 
                         <TextView
-                            android:layout_width="30dp"
-                            android:layout_height="30dp"
+                            android:layout_width="28dp"
+                            android:layout_height="28dp"
                             android:background="#FFFFFF"
                             android:gravity="center"
                             android:text="➔"
                             android:textColor="#1E293B"
-                            android:textSize="16sp"
+                            android:textSize="15sp"
                             android:textStyle="bold" />
                     </LinearLayout>
                 </androidx.cardview.widget.CardView>
@@ -337,7 +337,7 @@
                     android:layout_height="wrap_content"
                     android:text="© 2027 BTQM"
                     android:textColor="#0B6E4F"
-                    android:textSize="13sp"
+                    android:textSize="12.5sp"
                     android:textStyle="bold" />
 
                 <TextView
@@ -346,7 +346,7 @@
                     android:layout_marginTop="2dp"
                     android:text="All Rights Reserved"
                     android:textColor="#475569"
-                    android:textSize="12sp" />
+                    android:textSize="11.5sp" />
 
             </LinearLayout>
         </ScrollView>
@@ -372,28 +372,28 @@
             android:padding="24dp">
 
             <ImageView
-                android:layout_width="115dp"
-                android:layout_height="115dp"
+                android:layout_width="105dp"
+                android:layout_height="105dp"
                 android:contentDescription="BTQM Logo"
                 android:src="@drawable/ic_launcher" />
 
             <TextView
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:layout_marginTop="18dp"
+                android:layout_marginTop="16dp"
                 android:gravity="center"
                 android:text="BTQM অ্যাপে আপনাকে স্বাগতম"
                 android:textColor="#FFFFFF"
-                android:textSize="22sp"
+                android:textSize="21sp"
                 android:textStyle="bold" />
 
             <TextView
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:layout_marginTop="8dp"
+                android:layout_marginTop="6dp"
                 android:text="বিন্নাগুনী তাহ্‌ফিজুল কুরআন মাদ্‌রাসা"
                 android:textColor="#D1FAE5"
-                android:textSize="14sp" />
+                android:textSize="13.5sp" />
         </LinearLayout>
 
     </RelativeLayout>
