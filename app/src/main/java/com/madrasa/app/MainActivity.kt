@@ -27,6 +27,7 @@ import android.widget.RelativeLayout
 import android.widget.TextView
 import androidx.activity.OnBackPressedCallback
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
 import androidx.cardview.widget.CardView
 import androidx.swiperefreshlayout.widget.SwipeRefreshLayout
@@ -52,9 +53,11 @@ class MainActivity : AppCompatActivity() {
     private var isAdminPortal = false
     private var isLoggingOut = false
 
-    private val studentUrl = "http://192.168.0.193/binnaguni/student_login.php"
-    private val adminUrl = "http://192.168.0.193/binnaguni/admin/login.php"
-    private val adminDashboardUrl = "http://192.168.0.193/binnaguni/admin/dashboard.php"
+    // সেন্ট্রালাইজড সার্ভার লিংক (ভবিষ্যতে লাইভ ডোমেইনে গেলে শুধু এই লাইনটি বদলাবেন)
+    private val baseUrl = "http://192.168.0.193/binnaguni"
+    private val studentUrl = "$baseUrl/student_login.php"
+    private val adminUrl = "$baseUrl/admin/login.php"
+    private val adminDashboardUrl = "$baseUrl/admin/dashboard.php"
 
     private val fileChooserLauncher =
         registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
@@ -71,7 +74,7 @@ class MainActivity : AppCompatActivity() {
             filePathCallback = null
         }
 
-    // JavaScript ব্রিজ: প্রিন্ট ও লগআউট
+    // JavaScript ব্রিজ: A4 প্রিন্ট, লগআউট এবং লগইন অবস্থা শনাক্তকরণ
     inner class WebAppInterface {
         @JavascriptInterface
         fun printPage() {
@@ -79,7 +82,12 @@ class MainActivity : AppCompatActivity() {
                 val printManager = getSystemService(Context.PRINT_SERVICE) as PrintManager
                 val jobName = "BTQM_Print_" + System.currentTimeMillis()
                 val printAdapter = webView.createPrintDocumentAdapter(jobName)
-                printManager.print(jobName, printAdapter, PrintAttributes.Builder().build())
+                val attributes = PrintAttributes.Builder()
+                    .setMediaSize(PrintAttributes.MediaSize.ISO_A4)
+                    .setResolution(PrintAttributes.Resolution("pdf", "pdf", 300, 300))
+                    .setMinMargins(PrintAttributes.Margins.NO_MARGINS)
+                    .build()
+                printManager.print(jobName, printAdapter, attributes)
             }
         }
 
@@ -90,6 +98,21 @@ class MainActivity : AppCompatActivity() {
                 Handler(Looper.getMainLooper()).postDelayed({
                     closeWebPortalToHome()
                 }, 400)
+            }
+        }
+
+        @JavascriptInterface
+        fun setPortalState(loggedIn: Boolean, isAdmin: Boolean) {
+            runOnUiThread {
+                if (loggedIn) {
+                    webView.settings.textZoom = 88
+                    btnMainMenu.visibility = View.VISIBLE
+                    tvPortalTitle.text = if (isAdmin) "Admin" else "Student"
+                } else {
+                    webView.settings.textZoom = 100
+                    btnMainMenu.visibility = View.GONE
+                    tvPortalTitle.text = if (isAdmin) "Admin Login" else "Student Login"
+                }
             }
         }
     }
@@ -120,27 +143,27 @@ class MainActivity : AppCompatActivity() {
             webView.reload()
         }
 
-        // ১ম স্ক্রিনের স্বাগতম অ্যানিমেশন
-        splashContent.translationY = 40f
+        // ১ম স্ক্রিনের দ্রুত স্বাগতম অ্যানিমেশন (১.৫ সেকেন্ড)
+        splashContent.translationY = 30f
         splashContent.animate()
             .alpha(1f)
             .translationY(0f)
-            .setDuration(900)
+            .setDuration(700)
             .start()
 
         Handler(Looper.getMainLooper()).postDelayed({
             roleLayout.alpha = 0f
             roleLayout.visibility = View.VISIBLE
-            roleLayout.animate().alpha(1f).setDuration(500).start()
+            roleLayout.animate().alpha(1f).setDuration(400).start()
 
             splashLayout.animate()
                 .alpha(0f)
-                .setDuration(550)
+                .setDuration(450)
                 .withEndAction {
                     splashLayout.visibility = View.GONE
                 }
                 .start()
-        }, 2500)
+        }, 1500)
 
         val cookieManager = CookieManager.getInstance()
         cookieManager.setAcceptCookie(true)
@@ -157,6 +180,7 @@ class MainActivity : AppCompatActivity() {
         settings.builtInZoomControls = false
         settings.displayZoomControls = false
         settings.textZoom = 100
+        settings.cacheMode = WebSettings.LOAD_DEFAULT
         settings.mixedContentMode = WebSettings.MIXED_CONTENT_ALWAYS_ALLOW
 
         webView.addJavascriptInterface(WebAppInterface(), "BTQMAndroid")
@@ -167,6 +191,29 @@ class MainActivity : AppCompatActivity() {
         webView.setOnLongClickListener { true }
 
         webView.webViewClient = object : WebViewClient() {
+            // ফোন কল (tel:), হোয়াটসঅ্যাপ (wa.me), ও ইমেইল (mailto:) সরাসরি সংশ্লিষ্ট অ্যাপে ওপেন করা
+            override fun shouldOverrideUrlLoading(
+                view: WebView?,
+                request: WebResourceRequest?
+            ): Boolean {
+                val url = request?.url?.toString() ?: return false
+                if (url.startsWith("tel:") ||
+                    url.startsWith("mailto:") ||
+                    url.startsWith("whatsapp:") ||
+                    url.contains("wa.me") ||
+                    url.contains("api.whatsapp.com")
+                ) {
+                    return try {
+                        val intent = Intent(Intent.ACTION_VIEW, Uri.parse(url))
+                        startActivity(intent)
+                        true
+                    } catch (e: Exception) {
+                        true
+                    }
+                }
+                return false
+            }
+
             override fun onPageStarted(view: WebView?, url: String?, favicon: Bitmap?) {
                 progressBar.visibility = View.VISIBLE
                 val u = (url ?: "").lowercase()
@@ -182,7 +229,6 @@ class MainActivity : AppCompatActivity() {
                 CookieManager.getInstance().flush()
 
                 val u = (url ?: "").lowercase()
-                // লগআউট হয়ে লগইন পেজে রিডাইরেক্ট হলে সরাসরি স্বাগতম স্ক্রিনে চলে যাবে
                 if (isLoggingOut && (u.contains("login.php") || u.contains("student_login.php") || u.contains("logout"))) {
                     isLoggingOut = false
                     closeWebPortalToHome()
@@ -269,7 +315,6 @@ class MainActivity : AppCompatActivity() {
         })
     }
 
-    // লগইন পেজে স্বাভাবিক সাইজ (100%) এবং মেইন মেনু বাটন হাইড থাকবে; ভেতরে ঢুকলে ছোট (86%) ও মেইন মেনু বাটন দেখাবে
     private fun updateTopBarAndZoom(u: String) {
         val isLoginPage = u.contains("login.php") || u.contains("student_login.php") || u.contains("register")
         if (isLoginPage) {
@@ -284,12 +329,12 @@ class MainActivity : AppCompatActivity() {
             }
         } else if (u.contains("/admin/")) {
             isAdminPortal = true
-            webView.settings.textZoom = 86
+            webView.settings.textZoom = 88
             btnMainMenu.visibility = View.VISIBLE
             tvPortalTitle.text = "Admin"
         } else if (u.contains("student")) {
             isAdminPortal = false
-            webView.settings.textZoom = 86
+            webView.settings.textZoom = 88
             btnMainMenu.visibility = View.VISIBLE
             tvPortalTitle.text = "Student"
         } else {
@@ -312,7 +357,6 @@ class MainActivity : AppCompatActivity() {
                 webView.loadUrl(adminDashboardUrl)
             }
         } else {
-            // স্টুডেন্ট পোর্টালের অপশন সেকশন বন্ধ করে আবার মূল মেনু স্ক্রিনে ফিরে আসা
             webView.evaluateJavascript(
                 "if (window.btqmStudentShowMenu) { window.btqmStudentShowMenu(); } else { window.scrollTo({top: 0, behavior: 'smooth'}); }",
                 null
@@ -356,7 +400,7 @@ class MainActivity : AppCompatActivity() {
         roleLayout.animate()
             .alpha(0f)
             .translationX(-60f)
-            .setDuration(420)
+            .setDuration(380)
             .withEndAction {
                 roleLayout.visibility = View.GONE
                 roleLayout.translationX = 0f
@@ -366,11 +410,20 @@ class MainActivity : AppCompatActivity() {
         webContainer.animate()
             .alpha(1f)
             .translationX(0f)
-            .setDuration(450)
+            .setDuration(400)
             .withEndAction {
                 isAnimating = false
             }
             .start()
+    }
+
+    private fun showExitConfirmationDialog() {
+        AlertDialog.Builder(this)
+            .setTitle("BTQM অ্যাপ")
+            .setMessage("আপনি কি অ্যাপ থেকে বের হতে চান?")
+            .setPositiveButton("হ্যাঁ") { _, _ -> finish() }
+            .setNegativeButton("না", null)
+            .show()
     }
 
     private fun handleBackAction() {
@@ -379,7 +432,7 @@ class MainActivity : AppCompatActivity() {
         if (webContainer.visibility == View.VISIBLE) {
             val u = (webView.url ?: "").lowercase()
             val isAdminDash = u.endsWith("/admin/dashboard.php") || u.endsWith("/admin/index.php") || u.endsWith("/admin/")
-            val isStudentDash = u.contains("student") && !u.contains("student_login.php")
+            val isStudentDash = u.contains("student")
 
             if (isAdminDash) {
                 webView.evaluateJavascript("document.body.classList.contains('btqm-content-page')") { result ->
@@ -390,7 +443,6 @@ class MainActivity : AppCompatActivity() {
                     }
                 }
             } else if (isStudentDash) {
-                // স্টুডেন্ট পোর্টালের ভেতরে কোনো ট্যাব/সেকশন খোলা থাকলে প্রথমে মেনুতে ফেরত যাবে
                 webView.evaluateJavascript("document.body.classList.contains('btqm-student-detail')") { result ->
                     if (result == "true") {
                         goToMainMenu()
@@ -406,7 +458,7 @@ class MainActivity : AppCompatActivity() {
                 closeWebPortalToHome()
             }
         } else {
-            finish()
+            showExitConfirmationDialog()
         }
     }
 
@@ -419,7 +471,7 @@ class MainActivity : AppCompatActivity() {
         webContainer.animate()
             .alpha(0f)
             .translationX(80f)
-            .setDuration(420)
+            .setDuration(380)
             .withEndAction {
                 webContainer.visibility = View.GONE
                 webContainer.translationX = 0f
@@ -431,19 +483,26 @@ class MainActivity : AppCompatActivity() {
         roleLayout.animate()
             .alpha(1f)
             .translationX(0f)
-            .setDuration(450)
+            .setDuration(400)
             .start()
     }
 
     private fun injectAppStyle(view: WebView?, url: String) {
-        val isLoginPage = url.contains("login.php") || url.contains("student_login.php") || url.contains("register")
-        // লগইন পেজে কোনো ছোট করার CSS বা মেনু পরিবর্তন অ্যাপ্লাই হবে না
-        if (isLoginPage) {
-            return
-        }
-
         val js = """
             (function() {
+                var bodyText = document.body.innerText || '';
+                var hasLogout = bodyText.indexOf('লগআউট') !== -1 || !!document.querySelector('a[href*="logout"], button[href*="logout"]');
+                var curUrl = window.location.href.toLowerCase();
+                var isAdmin = curUrl.indexOf('/admin/') !== -1;
+
+                if (window.BTQMAndroid && window.BTQMAndroid.setPortalState) {
+                    window.BTQMAndroid.setPortalState(hasLogout, isAdmin);
+                }
+
+                if (!hasLogout) {
+                    return;
+                }
+
                 var meta = document.querySelector('meta[name="viewport"]');
                 if (!meta) {
                     meta = document.createElement('meta');
@@ -452,7 +511,6 @@ class MainActivity : AppCompatActivity() {
                 }
                 meta.content = 'width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no';
 
-                // window.print() কল করলে Android PrintManager ওপেন হবে
                 window.print = function() {
                     if (window.BTQMAndroid && window.BTQMAndroid.printPage) {
                         window.BTQMAndroid.printPage();
@@ -469,24 +527,15 @@ class MainActivity : AppCompatActivity() {
                     style.innerHTML = `
                         * {
                             -webkit-tap-highlight-color: transparent !important;
-                            -webkit-touch-callout: none !important;
-                            user-select: none !important;
-                            -webkit-user-select: none !important;
                             box-sizing: border-box !important;
-                        }
-                        input, textarea, select {
-                            user-select: text !important;
-                            -webkit-user-select: text !important;
-                            font-size: 13px !important;
                         }
                         body {
                             overscroll-behavior-y: contain !important;
                             overflow-x: hidden !important;
                             font-size: 12.5px !important;
                         }
-
                         @media screen and (max-width: 1200px) {
-                            /* অ্যাডমিন মূল মেনু গ্রিড */
+                            /* অ্যাডমিন ৪-কলাম মেনু গ্রিড */
                             body.btqm-menu-page aside,
                             body.btqm-menu-page .sidebar,
                             body.btqm-menu-page nav.sidebar {
@@ -494,7 +543,6 @@ class MainActivity : AppCompatActivity() {
                                 top: 0 !important;
                                 left: 0 !important;
                                 width: 100vw !important;
-                                max-width: 100vw !important;
                                 height: 100vh !important;
                                 z-index: 9999 !important;
                                 overflow-y: auto !important;
@@ -503,19 +551,16 @@ class MainActivity : AppCompatActivity() {
                             }
                             body.btqm-menu-page aside ul,
                             body.btqm-menu-page .sidebar ul,
-                            body.btqm-menu-page nav.sidebar ul,
-                            body.btqm-menu-page .sidebar .nav {
+                            body.btqm-menu-page nav.sidebar ul {
                                 display: grid !important;
                                 grid-template-columns: repeat(4, 1fr) !important;
                                 gap: 7px !important;
                                 padding: 0 !important;
-                                margin: 0 !important;
                                 list-style: none !important;
                             }
                             body.btqm-menu-page aside ul li a,
                             body.btqm-menu-page .sidebar ul li a,
-                            body.btqm-menu-page nav.sidebar ul li a,
-                            body.btqm-menu-page .sidebar .nav-link {
+                            body.btqm-menu-page nav.sidebar ul li a {
                                 display: flex !important;
                                 flex-direction: column !important;
                                 align-items: center !important;
@@ -529,17 +574,8 @@ class MainActivity : AppCompatActivity() {
                                 min-height: 66px !important;
                                 font-size: 10px !important;
                                 font-weight: bold !important;
-                                line-height: 1.18 !important;
-                                box-shadow: 0 2px 4px rgba(11, 110, 79, 0.08) !important;
                                 gap: 4px !important;
                                 text-decoration: none !important;
-                            }
-                            body.btqm-menu-page aside ul li a i,
-                            body.btqm-menu-page .sidebar ul li a i,
-                            body.btqm-menu-page .sidebar .nav-link i {
-                                font-size: 17px !important;
-                                color: #0B6E4F !important;
-                                margin: 0 !important;
                             }
                             body.btqm-menu-page li.btqm-logout-item {
                                 grid-column: 1 / -1 !important;
@@ -551,95 +587,98 @@ class MainActivity : AppCompatActivity() {
                                 background: #DC2626 !important;
                                 color: #FFFFFF !important;
                                 border: none !important;
-                                border-radius: 10px !important;
-                                font-size: 13.5px !important;
-                                gap: 6px !important;
-                            }
-                            body.btqm-menu-page li.btqm-logout-item a i {
-                                color: #FFFFFF !important;
                             }
                             body.btqm-menu-page main,
                             body.btqm-menu-page .main-content,
                             body.btqm-menu-page .content-wrapper {
                                 display: none !important;
                             }
-
                             body.btqm-content-page aside,
                             body.btqm-content-page .sidebar,
                             body.btqm-content-page nav.sidebar {
                                 display: none !important;
                             }
-                            body.btqm-content-page main,
-                            body.btqm-content-page .main-content,
-                            body.btqm-content-page .content-wrapper,
-                            body.btqm-content-page .flex-grow-1 {
+
+                            /* স্টুডেন্ট প্যানেল: ৩-কলামের ছোট স্কয়ার কার্ড গ্রিড */
+                            .btqm-st-grid {
+                                display: grid !important;
+                                grid-template-columns: repeat(3, 1fr) !important;
+                                gap: 8px !important;
+                                margin: 8px 0 !important;
+                            }
+                            .btqm-st-grid > * {
                                 width: 100% !important;
                                 max-width: 100% !important;
-                                margin-left: 0 !important;
-                                padding: 5px !important;
+                                margin: 0 !important;
+                                padding: 0 !important;
+                                flex: none !important;
+                            }
+                            .btqm-st-grid a,
+                            .btqm-st-grid button,
+                            .btqm-st-grid .card {
+                                display: flex !important;
+                                flex-direction: column !important;
+                                align-items: center !important;
+                                justify-content: center !important;
+                                text-align: center !important;
+                                min-height: 78px !important;
+                                padding: 8px 4px !important;
+                                border-radius: 12px !important;
+                                font-size: 10.5px !important;
+                                font-weight: bold !important;
+                                line-height: 1.2 !important;
+                                gap: 5px !important;
+                                box-shadow: 0 2px 6px rgba(11, 110, 79, 0.1) !important;
+                            }
+                            .btqm-st-grid i,
+                            .btqm-st-grid svg {
+                                font-size: 20px !important;
+                                margin: 0 !important;
                             }
 
-                            /* স্টুডেন্ট পোর্টাল: অপশনে ক্লিক করলে মেনু লুকিয়ে শুধু সেই সেকশন ফুল স্ক্রিনে দেখাবে */
-                            body.btqm-student-menu .tab-content {
+                            /* স্টুডেন্ট ব্যানার ও ইমেজ কম্প্যাক্ট করা যাতে এক স্ক্রিনে সব এঁটে যায় */
+                            .btqm-st-menu-part img {
+                                max-height: 135px !important;
+                                width: 100% !important;
+                                object-fit: cover !important;
+                                border-radius: 12px !important;
+                            }
+                            .btqm-st-menu-part {
+                                margin-bottom: 8px !important;
+                            }
+
+                            /* মেনু ও ডিটেইল স্ক্রিন সুইচিং */
+                            body.btqm-student-menu .btqm-st-detail {
                                 display: none !important;
                             }
-                            body.btqm-student-detail .dash-hero,
-                            body.btqm-student-detail .hero-banner,
-                            body.btqm-student-detail .student-banner,
-                            body.btqm-student-detail .nav-pills,
-                            body.btqm-student-detail .nav-tabs,
-                            body.btqm-student-detail .student-menu-grid {
+                            body.btqm-student-detail .btqm-st-menu-part,
+                            body.btqm-student-detail .btqm-st-grid {
                                 display: none !important;
                             }
-                            body.btqm-student-detail .tab-content {
+                            body.btqm-student-detail .btqm-st-detail {
                                 display: block !important;
                                 margin-top: 6px !important;
                             }
 
-                            /* ড্যাশবোর্ডের কার্ড ছোট করে ৩ কলামে */
-                            body.btqm-content-page .row.g-3.mb-4 > [class*="col-6"] {
-                                width: 33.333% !important;
-                                flex: 0 0 33.333% !important;
-                                padding: 3px !important;
-                            }
-                            body.btqm-content-page .dash-stat { padding: 6px 4px !important; }
-                            body.btqm-content-page .dash-stat small { font-size: 9.5px !important; }
-                            body.btqm-content-page .dash-stat h3 { font-size: 15px !important; margin-top: 2px !important; }
-                            body.btqm-content-page .dash-icon { width: 24px !important; height: 24px !important; font-size: 10px !important; }
-
-                            /* টেবিল ও অ্যাডমিট কার্ড ফিক্স */
                             .table-responsive {
                                 width: 100% !important;
                                 overflow-x: auto !important;
-                                -webkit-overflow-scrolling: touch !important;
-                            }
-                            table {
-                                width: auto !important;
-                                min-width: 100% !important;
-                                border-collapse: collapse !important;
                             }
                             table th, table td {
                                 white-space: nowrap !important;
-                                word-break: normal !important;
                                 padding: 5px 6px !important;
                                 font-size: 11px !important;
                             }
                             .admit-card table th, .admit-card table td {
                                 white-space: normal !important;
                                 font-size: 10.5px !important;
-                                padding: 4px 5px !important;
                             }
-                        }
-
-                        @media print {
-                            aside, .sidebar, nav.sidebar { display: none !important; }
-                            table th, table td { white-space: normal !important; }
                         }
                     `;
                     document.head.appendChild(style);
                 }
 
-                // লগআউট বাটন ক্লিক ডিটেক্ট করা
+                // লগআউট বাটন হ্যান্ডেলিং
                 var allLinks = document.querySelectorAll('a, button');
                 allLinks.forEach(function(el) {
                     var href = (el.getAttribute('href') || '').toLowerCase();
@@ -659,10 +698,69 @@ class MainActivity : AppCompatActivity() {
                     }
                 });
 
-                var curUrl = window.location.href.toLowerCase();
+                // স্টুডেন্ট প্যানেল ৩-কলাম গ্রিড ও আলাদা স্ক্রিন লজিক
+                if (!isAdmin && curUrl.indexOf('student') !== -1) {
+                    var menuTexts = ['প্রোফাইল ও ভর্তি ফর্ম', 'ফলাফল', 'অ্যাডমিট কার্ড', 'রুটিন', 'নোটিশ বোর্ড', 'অভিযোগ বক্স'];
+                    var detailSection = document.querySelector('.tab-content');
+                    if (!detailSection) {
+                        var allCards = Array.from(document.querySelectorAll('.card, section, div'));
+                        detailSection = allCards.find(function(el) {
+                            var t = (el.innerText || '').trim();
+                            return t.indexOf('প্রোফাইল ও ভর্তি তথ্য') === 0 || (t.indexOf('প্রোফাইল ও ভর্তি তথ্য') !== -1 && el.children.length >= 2 && el.classList.contains('card'));
+                        });
+                    }
+
+                    // মেনু বাটনগুলোর প্যারেন্ট গ্রিড খুঁজে .btqm-st-grid ক্লাস বসানো
+                    var allNavBtns = Array.from(document.querySelectorAll('a, button, .card'));
+                    var firstMenuBtn = allNavBtns.find(function(btn) {
+                        var t = (btn.innerText || '').trim();
+                        return t === 'প্রোফাইল ও ভর্তি ফর্ম' || (t.indexOf('প্রোফাইল ও ভর্তি ফর্ম') !== -1 && t.length < 35);
+                    });
+                    if (firstMenuBtn) {
+                        var gridContainer = firstMenuBtn.closest('.row, .grid, .nav, .nav-pills, .nav-tabs');
+                        if (gridContainer && !gridContainer.classList.contains('btqm-st-grid')) {
+                            gridContainer.classList.add('btqm-st-grid');
+                        }
+                    }
+
+                    if (detailSection) {
+                        detailSection.classList.add('btqm-st-detail');
+                        var prev = detailSection.previousElementSibling;
+                        while (prev) {
+                            if (!prev.classList.contains('btqm-st-grid')) {
+                                prev.classList.add('btqm-st-menu-part');
+                            }
+                            prev = prev.previousElementSibling;
+                        }
+                        document.body.classList.add('btqm-student-menu');
+                        document.body.classList.remove('btqm-student-detail');
+
+                        window.btqmStudentShowMenu = function() {
+                            document.body.classList.add('btqm-student-menu');
+                            document.body.classList.remove('btqm-student-detail');
+                            window.scrollTo({top: 0, behavior: 'smooth'});
+                        };
+
+                        var clickable = document.querySelectorAll('a, button, .card');
+                        clickable.forEach(function(btn) {
+                            var t = (btn.innerText || '').trim();
+                            var isMenuBtn = menuTexts.some(function(m) { return t === m || (t.indexOf(m) !== -1 && t.length < 40); });
+                            if (isMenuBtn && !btn.dataset.btqmStBound) {
+                                btn.dataset.btqmStBound = '1';
+                                btn.addEventListener('click', function() {
+                                    setTimeout(function() {
+                                        document.body.classList.remove('btqm-student-menu');
+                                        document.body.classList.add('btqm-student-detail');
+                                        window.scrollTo({top: 0, behavior: 'smooth'});
+                                    }, 80);
+                                });
+                            }
+                        });
+                    }
+                }
 
                 // অ্যাডমিন পোর্টাল মেনু/ড্যাশবোর্ড কন্ট্রোল
-                if (curUrl.indexOf('/admin/') !== -1) {
+                if (isAdmin) {
                     var isIndex = curUrl.endsWith('/admin/') || curUrl.endsWith('/admin/index.php') || curUrl.endsWith('/admin/dashboard.php');
                     var showContent = sessionStorage.getItem('btqm_show_dashboard') === '1';
                     if (isIndex && !showContent) {
@@ -671,33 +769,6 @@ class MainActivity : AppCompatActivity() {
                     } else {
                         document.body.classList.add('btqm-content-page');
                         document.body.classList.remove('btqm-menu-page');
-                    }
-                }
-
-                // স্টুডেন্ট পোর্টাল: প্রথমে শুধু মেনু দেখাবে, অপশনে ক্লিক করলে আলাদা স্ক্রিনের মতো দেখাবে
-                if (curUrl.indexOf('student') !== -1) {
-                    var tabContent = document.querySelector('.tab-content');
-                    if (tabContent) {
-                        document.body.classList.add('btqm-student-menu');
-                        document.body.classList.remove('btqm-student-detail');
-                        window.btqmStudentShowMenu = function() {
-                            document.body.classList.add('btqm-student-menu');
-                            document.body.classList.remove('btqm-student-detail');
-                            window.scrollTo({top: 0, behavior: 'smooth'});
-                        };
-                        var tabTriggers = document.querySelectorAll('[data-bs-toggle="tab"], [data-bs-toggle="pill"], .nav-pills a, .nav-tabs a, .nav-pills button, .nav-tabs button');
-                        tabTriggers.forEach(function(btn) {
-                            if (!btn.dataset.btqmTabBound) {
-                                btn.dataset.btqmTabBound = '1';
-                                btn.addEventListener('click', function() {
-                                    setTimeout(function() {
-                                        document.body.classList.remove('btqm-student-menu');
-                                        document.body.classList.add('btqm-student-detail');
-                                        window.scrollTo({top: 0, behavior: 'smooth'});
-                                    }, 60);
-                                });
-                            }
-                        });
                     }
                 }
 
