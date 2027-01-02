@@ -1,19 +1,23 @@
 package com.madrasa.app
 
 import android.annotation.SuppressLint
+import android.app.DownloadManager
 import android.content.Context
 import android.content.Intent
 import android.graphics.Bitmap
 import android.graphics.Color
 import android.net.Uri
 import android.os.Bundle
+import android.os.Environment
 import android.os.Handler
 import android.os.Looper
 import android.print.PrintAttributes
 import android.print.PrintManager
 import android.view.View
 import android.webkit.CookieManager
+import android.webkit.DownloadListener
 import android.webkit.JavascriptInterface
+import android.webkit.URLUtil
 import android.webkit.ValueCallback
 import android.webkit.WebChromeClient
 import android.webkit.WebResourceError
@@ -25,6 +29,7 @@ import android.widget.LinearLayout
 import android.widget.ProgressBar
 import android.widget.RelativeLayout
 import android.widget.TextView
+import android.widget.Toast
 import androidx.activity.OnBackPressedCallback
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AlertDialog
@@ -75,7 +80,6 @@ class MainActivity : AppCompatActivity() {
             filePathCallback = null
         }
 
-    // JavaScript ব্রিজ: A4 প্রিন্ট (ডাবল ক্লিক বাগ ফিক্সসহ), লগআউট এবং লগইন অবস্থা শনাক্তকরণ
     inner class WebAppInterface {
         @JavascriptInterface
         fun printPage() {
@@ -95,7 +99,7 @@ class MainActivity : AppCompatActivity() {
                         .build()
                     printManager.print(jobName, printAdapter, attributes)
                 } catch (e: Exception) {
-                    e.printStackTrace()
+                    Toast.makeText(this@MainActivity, "প্রিন্ট করা যাচ্ছে না", Toast.LENGTH_SHORT).show()
                 }
             }
         }
@@ -147,11 +151,13 @@ class MainActivity : AppCompatActivity() {
         tvPortalTitle = findViewById(R.id.tvPortalTitle)
 
         swipeRefresh.setColorSchemeColors(Color.parseColor("#0B6E4F"))
+        swipeRefresh.setOnChildScrollUpCallback { _, _ ->
+            webView.scrollY > 0
+        }
         swipeRefresh.setOnRefreshListener {
             webView.reload()
         }
 
-        // ১ম স্ক্রিনের দ্রুত স্বাগতম অ্যানিমেশন (১.৫ সেকেন্ড)
         splashContent.translationY = 30f
         splashContent.animate()
             .alpha(1f)
@@ -184,13 +190,12 @@ class MainActivity : AppCompatActivity() {
         settings.allowContentAccess = true
         settings.loadWithOverviewMode = true
         settings.useWideViewPort = true
-        // Zoom In ও মুভ করা যাবে, তবে বাটন দেখাবে না (minimum-scale দিয়ে Zoom Out বন্ধ করা হয়েছে)
         settings.setSupportZoom(true)
         settings.builtInZoomControls = true
         settings.displayZoomControls = false
         settings.textZoom = 100
         settings.cacheMode = WebSettings.LOAD_DEFAULT
-        settings.mixedContentMode = WebSettings.MIXED_CONTENT_ALWAYS_ALLOW
+        settings.mixedContentMode = WebSettings.MIXED_CONTENT_COMPATIBILITY_MODE
 
         webView.addJavascriptInterface(WebAppInterface(), "BTQMAndroid")
         webView.isVerticalScrollBarEnabled = false
@@ -198,6 +203,27 @@ class MainActivity : AppCompatActivity() {
         webView.overScrollMode = View.OVER_SCROLL_NEVER
         webView.isLongClickable = false
         webView.setOnLongClickListener { true }
+
+        webView.setDownloadListener(DownloadListener { url, userAgent, contentDisposition, mimetype, _ ->
+            try {
+                val request = DownloadManager.Request(Uri.parse(url))
+                val fileName = URLUtil.guessFileName(url, contentDisposition, mimetype)
+                request.setMimeType(mimetype)
+                val cookies = CookieManager.getInstance().getCookie(url)
+                request.addRequestHeader("cookie", cookies)
+                request.addRequestHeader("User-Agent", userAgent)
+                request.setDescription("BTQM ফাইল ডাউনলোড হচ্ছে...")
+                request.setTitle(fileName)
+                request.setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED)
+                request.setDestinationInExternalPublicDir(Environment.DIRECTORY_DOWNLOADS, fileName)
+
+                val dm = getSystemService(Context.DOWNLOAD_SERVICE) as DownloadManager
+                dm.enqueue(request)
+                Toast.makeText(applicationContext, "ডাউনলোড শুরু হয়েছে: $fileName", Toast.LENGTH_LONG).show()
+            } catch (e: Exception) {
+                Toast.makeText(applicationContext, "ডাউনলোড করা যায়নি", Toast.LENGTH_SHORT).show()
+            }
+        })
 
         webView.webViewClient = object : WebViewClient() {
             override fun shouldOverrideUrlLoading(
@@ -253,13 +279,15 @@ class MainActivity : AppCompatActivity() {
                 error: WebResourceError?
             ) {
                 swipeRefresh.isRefreshing = false
+                progressBar.visibility = View.GONE
                 if (request?.isForMainFrame == true) {
+                    val retryUrl = request.url?.toString() ?: currentUrl
                     val offlineHtml = """
                         <html>
                         <body style="font-family:sans-serif;text-align:center;padding:60px 20px;background:#f8f9fa;">
                             <h2 style="color:#0B6E4F;">সংযোগ পাওয়া যায়নি</h2>
                             <p style="color:#555;line-height:1.6;">আপনার পিসির XAMPP (Apache & MySQL) চালু আছে কি না এবং ফোন ও পিসি একই Wi-Fi তে কানেক্ট আছে কি না চেক করুন।</p>
-                            <button onclick="location.href='$currentUrl'" style="margin-top:20px;padding:12px 28px;font-size:16px;background:#0B6E4F;color:white;border:none;border-radius:8px;">
+                            <button onclick="location.href='$retryUrl'" style="margin-top:20px;padding:12px 28px;font-size:16px;background:#0B6E4F;color:white;border:none;border-radius:8px;">
                                 আবার চেষ্টা করুন
                             </button>
                         </body>
@@ -423,6 +451,8 @@ class MainActivity : AppCompatActivity() {
                 isAnimating = false
             }
             .start()
+
+        Handler(Looper.getMainLooper()).postDelayed({ isAnimating = false }, 1000)
     }
 
     private fun showExitConfirmationDialog() {
@@ -493,6 +523,8 @@ class MainActivity : AppCompatActivity() {
             .translationX(0f)
             .setDuration(400)
             .start()
+
+        Handler(Looper.getMainLooper()).postDelayed({ isAnimating = false }, 1000)
     }
 
     private fun injectAppStyle(view: WebView?, url: String) {
@@ -501,7 +533,6 @@ class MainActivity : AppCompatActivity() {
                 var curUrl = window.location.href.toLowerCase();
                 var isAdmin = curUrl.indexOf('/admin/') !== -1;
 
-                // ১. অ্যাডমিন লগইন পেজ হলে কোনো পরিবর্তন নয় (স্বাভাবিক বড় সাইজ থাকবে)
                 if (curUrl.indexOf('/admin/login.php') !== -1) {
                     if (window.BTQMAndroid && window.BTQMAndroid.setPortalState) {
                         window.BTQMAndroid.setPortalState(false, true);
@@ -514,14 +545,12 @@ class MainActivity : AppCompatActivity() {
                 var hasPrintBtn = bodyText.indexOf('প্রিন্ট করুন') !== -1 || !!document.querySelector('button[onclick*="print"], a[onclick*="print"]');
                 var isPrintView = (hasPrintBtn && !hasLogout) || (bodyText.indexOf('ফিরে যান') !== -1 && !hasLogout);
 
-                // প্রিন্ট ব্রিজ (window.print() এর মাধ্যমে এককবার কল হবে)
                 window.print = function() {
                     if (window.BTQMAndroid && window.BTQMAndroid.printPage) {
                         window.BTQMAndroid.printPage();
                     }
                 };
 
-                // Android টপ-বার ও জুম আপডেট করা
                 if (window.BTQMAndroid && window.BTQMAndroid.setPortalState) {
                     if (isPrintView) {
                         window.BTQMAndroid.setPortalState(true, isAdmin);
@@ -537,15 +566,12 @@ class MainActivity : AppCompatActivity() {
                     document.head.appendChild(meta);
                 }
 
-                // আসল লগইন পেজ (স্টুডেন্ট লগইন যেখানে লগআউট বা প্রিন্ট ভিউ নেই)
                 if (!hasLogout && !isPrintView) {
                     sessionStorage.removeItem('btqm_st_open');
                     meta.content = 'width=device-width, initial-scale=1.0, minimum-scale=1.0, maximum-scale=4.0, user-scalable=yes';
                     return;
                 }
 
-                // ২. আলাদা প্রিন্ট পেজ (শিক্ষার্থী তালিকা, শিক্ষক তালিকা বা সাইডবার-ছাড়া অ্যাডমিট কার্ড)
-                // এখানে initial-scale ও minimum-scale সমান রাখা হয়েছে: Zoom In ও Move করা যাবে, কিন্তু Zoom Out হবে না
                 if (isPrintView) {
                     var fitScale = (window.screen.width / 860).toFixed(2);
                     meta.content = 'width=850, initial-scale=' + fitScale + ', minimum-scale=' + fitScale + ', maximum-scale=4.0, user-scalable=yes';
@@ -575,12 +601,7 @@ class MainActivity : AppCompatActivity() {
                     return;
                 }
 
-                // ৩. সাধারণ মোবাইল পোর্টাল পেজ (অ্যাডমিন অ্যাডমিট কার্ড ম্যানেজমেন্টসহ সব পেজ)
-                // minimum-scale=1.0 হওয়ায় ফিক্সড অবস্থা থেকে Zoom Out হবে না, কিন্তু Zoom In ও Move করা যাবে
                 meta.content = 'width=device-width, initial-scale=1.0, minimum-scale=1.0, maximum-scale=5.0, user-scalable=yes';
-
-                var oldPrintBtn = document.getElementById('btqm-auto-print-btn');
-                if (oldPrintBtn) oldPrintBtn.remove();
 
                 var style = document.getElementById('btqm-app-style');
                 if (!style) {
@@ -798,7 +819,10 @@ class MainActivity : AppCompatActivity() {
                 });
 
                 if (!isAdmin && curUrl.indexOf('student') !== -1) {
-                    var menuTexts = ['প্রোফাইল ও ভর্তি ফর্ম', 'ফলাফল', 'অ্যাডমিট কার্ড', 'রুটিন', 'নোটিশ বোর্ড', 'অভিযোগ বক্স'];
+                    var menuTexts = [
+                        'প্রোফাইল ও ভর্তি ফর্ম', 'ফলাফল', 'অ্যাডমিট কার্ড', 'রুটিন', 'নোটিশ বোর্ড', 'অভিযোগ বক্স',
+                        'পাসওয়ার্ড', 'নম্বর', 'পরিবর্তন', 'সেটিংস', 'password', 'number', 'change', 'settings'
+                    ];
                     var allNavBtns = Array.from(document.querySelectorAll('a, button, .card'));
                     var firstMenuBtn = allNavBtns.find(function(btn) {
                         var t = (btn.innerText || '').trim();
@@ -821,7 +845,8 @@ class MainActivity : AppCompatActivity() {
                         }
                         var next = gridContainer.nextElementSibling;
                         while (next) {
-                            if (next.tagName !== 'SCRIPT' && next.tagName !== 'STYLE') {
+                            var isModal = next.classList.contains('modal') || next.classList.contains('modal-backdrop');
+                            if (next.tagName !== 'SCRIPT' && next.tagName !== 'STYLE' && !isModal) {
                                 next.classList.add('btqm-st-detail');
                             }
                             next = next.nextElementSibling;
@@ -845,8 +870,11 @@ class MainActivity : AppCompatActivity() {
 
                     var clickable = document.querySelectorAll('a, button, .card');
                     clickable.forEach(function(btn) {
-                        var t = (btn.innerText || '').trim();
-                        var isMenuBtn = menuTexts.some(function(m) { return t === m || (t.indexOf(m) !== -1 && t.length < 40); });
+                        var t = (btn.innerText || '').trim().toLowerCase();
+                        var isMenuBtn = menuTexts.some(function(m) {
+                            var ml = m.toLowerCase();
+                            return t === ml || (t.indexOf(ml) !== -1 && t.length < 45);
+                        });
                         if (isMenuBtn && !btn.dataset.btqmStBound) {
                             btn.dataset.btqmStBound = '1';
                             btn.addEventListener('click', function() {
