@@ -52,6 +52,7 @@ class MainActivity : AppCompatActivity() {
     private var isAnimating = false
     private var isAdminPortal = false
     private var isLoggingOut = false
+    private var lastPrintTime = 0L
 
     // সেন্ট্রালাইজড সার্ভার লিংক (ভবিষ্যতে লাইভ ডোমেইনে গেলে শুধু এই লাইনটি বদলাবেন)
     private val baseUrl = "http://192.168.0.193/binnaguni"
@@ -74,20 +75,29 @@ class MainActivity : AppCompatActivity() {
             filePathCallback = null
         }
 
-    // JavaScript ব্রিজ: A4 প্রিন্ট, লগআউট এবং লগইন অবস্থা শনাক্তকরণ
+    // JavaScript ব্রিজ: A4 প্রিন্ট (ডাবল ক্লিক বাগ ফিক্সসহ), লগআউট এবং লগইন অবস্থা শনাক্তকরণ
     inner class WebAppInterface {
         @JavascriptInterface
         fun printPage() {
+            val now = System.currentTimeMillis()
+            // ২ সেকেন্ডের মধ্যে দ্বিতীয়বার প্রিন্ট কল হলে ইগনোর করবে (IllegalStateException ফিক্স)
+            if (now - lastPrintTime < 2000L) return
+            lastPrintTime = now
+
             runOnUiThread {
-                val printManager = getSystemService(Context.PRINT_SERVICE) as PrintManager
-                val jobName = "BTQM_Print_" + System.currentTimeMillis()
-                val printAdapter = webView.createPrintDocumentAdapter(jobName)
-                val attributes = PrintAttributes.Builder()
-                    .setMediaSize(PrintAttributes.MediaSize.ISO_A4)
-                    .setResolution(PrintAttributes.Resolution("pdf", "pdf", 300, 300))
-                    .setMinMargins(PrintAttributes.Margins.NO_MARGINS)
-                    .build()
-                printManager.print(jobName, printAdapter, attributes)
+                try {
+                    val printManager = getSystemService(Context.PRINT_SERVICE) as PrintManager
+                    val jobName = "BTQM_Print_$now"
+                    val printAdapter = webView.createPrintDocumentAdapter(jobName)
+                    val attributes = PrintAttributes.Builder()
+                        .setMediaSize(PrintAttributes.MediaSize.ISO_A4)
+                        .setResolution(PrintAttributes.Resolution("pdf", "pdf", 300, 300))
+                        .setMinMargins(PrintAttributes.Margins.NO_MARGINS)
+                        .build()
+                    printManager.print(jobName, printAdapter, attributes)
+                } catch (e: Exception) {
+                    e.printStackTrace()
+                }
             }
         }
 
@@ -490,15 +500,24 @@ class MainActivity : AppCompatActivity() {
     private fun injectAppStyle(view: WebView?, url: String) {
         val js = """
             (function() {
-                var bodyText = document.body.innerText || '';
-                var hasLogout = bodyText.indexOf('লগআউট') !== -1 || !!document.querySelector('a[href*="logout"], button[href*="logout"]');
-                var hasPrintBtn = bodyText.indexOf('প্রিন্ট করুন') !== -1 || !!document.querySelector('button[onclick*="print"], a[onclick*="print"]');
-                var hasBackBtn = bodyText.indexOf('ফিরে যান') !== -1;
-                var isPrintPage = hasPrintBtn || (hasBackBtn && !hasLogout);
                 var curUrl = window.location.href.toLowerCase();
                 var isAdmin = curUrl.indexOf('/admin/') !== -1;
 
-                // প্রিন্ট ব্রিজ (লগআউট না থাকলেও সব পেজে প্রিন্ট বাটন কাজ করবে)
+                // ১. অ্যাডমিন লগইন পেজ হলে কোনো পরিবর্তন নয় (স্বাভাবিক বড় সাইজ থাকবে)
+                if (curUrl.indexOf('/admin/login.php') !== -1) {
+                    if (window.BTQMAndroid && window.BTQMAndroid.setPortalState) {
+                        window.BTQMAndroid.setPortalState(false, true);
+                    }
+                    return;
+                }
+
+                var bodyText = document.body.innerText || '';
+                var hasLogout = bodyText.indexOf('লগআউট') !== -1 || !!document.querySelector('a[href*="logout"], button[href*="logout"]');
+                var hasPrintBtn = bodyText.indexOf('প্রিন্ট করুন') !== -1 || !!document.querySelector('button[onclick*="print"], a[onclick*="print"]');
+                var isAdmitCard = bodyText.indexOf('প্রবেশপত্র') !== -1 || bodyText.indexOf('ADMIT CARD') !== -1 || curUrl.indexOf('admit') !== -1;
+                var isPrintPage = hasPrintBtn || isAdmitCard || (bodyText.indexOf('ফিরে যান') !== -1 && !hasLogout);
+
+                // প্রিন্ট ব্রিজ (window.print() এর মাধ্যমে এককবার কল হবে)
                 window.print = function() {
                     if (window.BTQMAndroid && window.BTQMAndroid.printPage) {
                         window.BTQMAndroid.printPage();
@@ -507,14 +526,14 @@ class MainActivity : AppCompatActivity() {
 
                 // Android টপ-বার ও জুম আপডেট করা
                 if (window.BTQMAndroid && window.BTQMAndroid.setPortalState) {
-                    if (isPrintPage) {
+                    if (isPrintPage && !hasLogout) {
                         window.BTQMAndroid.setPortalState(true, isAdmin);
                     } else {
                         window.BTQMAndroid.setPortalState(hasLogout, isAdmin);
                     }
                 }
 
-                // আসল লগইন পেজ (যেখানে লগআউটও নেই, প্রিন্ট বাটনও নেই)
+                // আসল লগইন পেজ (স্টুডেন্ট লগইন যেখানে লগআউট বা প্রিন্ট বাটন নেই)
                 if (!hasLogout && !isPrintPage) {
                     sessionStorage.removeItem('btqm_st_open');
                     return;
@@ -527,8 +546,8 @@ class MainActivity : AppCompatActivity() {
                     document.head.appendChild(meta);
                 }
 
-                // শিক্ষার্থী তালিকা ও শিক্ষক তালিকার মতো প্রিন্ট পেজ হলে পুরো পেজ ফোনের স্ক্রিনে ফিট করা
-                if (isPrintPage && !hasLogout) {
+                // শিক্ষার্থী তালিকা, শিক্ষক তালিকা ও অ্যাডমিট কার্ড ফোনের স্ক্রিনে ফিট করা (কোনো লেখা ভাঙবে না)
+                if ((isPrintPage && !hasLogout) || isAdmitCard) {
                     meta.content = 'width=850, initial-scale=' + (window.screen.width / 860).toFixed(2) + ', minimum-scale=0.3, maximum-scale=3.0, user-scalable=yes';
                     var pStyle = document.getElementById('btqm-print-fit-style');
                     if (!pStyle) {
@@ -553,19 +572,6 @@ class MainActivity : AppCompatActivity() {
                         `;
                         document.head.appendChild(pStyle);
                     }
-                    // প্রিন্ট বাটনে সরাসরি ক্লিক ইভেন্ট যুক্ত করা
-                    var btns = document.querySelectorAll('button, a');
-                    btns.forEach(function(b) {
-                        if ((b.innerText || '').indexOf('প্রিন্ট করুন') !== -1 && !b.dataset.btqmPrintBound) {
-                            b.dataset.btqmPrintBound = '1';
-                            b.addEventListener('click', function(e) {
-                                e.preventDefault();
-                                if (window.BTQMAndroid && window.BTQMAndroid.printPage) {
-                                    window.BTQMAndroid.printPage();
-                                }
-                            });
-                        }
-                    });
                     return;
                 }
 
@@ -598,7 +604,6 @@ class MainActivity : AppCompatActivity() {
                             font-size: 12.5px !important;
                         }
                         @media screen and (max-width: 1200px) {
-                            /* অ্যাডমিন ৪-কলাম মেনু গ্রিড */
                             body.btqm-menu-page aside,
                             body.btqm-menu-page .sidebar,
                             body.btqm-menu-page nav.sidebar {
@@ -656,8 +661,6 @@ class MainActivity : AppCompatActivity() {
                             body.btqm-menu-page .content-wrapper {
                                 display: none !important;
                             }
-
-                            /* অ্যাডমিন ড্যাশবোর্ড ও সাব-পেজ */
                             body.btqm-content-page aside,
                             body.btqm-content-page .sidebar,
                             body.btqm-content-page nav.sidebar {
@@ -691,8 +694,6 @@ class MainActivity : AppCompatActivity() {
                             body.btqm-content-page textarea {
                                 max-width: 100% !important;
                             }
-
-                            /* স্টুডেন্ট প্যানেল ৩-কলাম কার্ড */
                             .btqm-st-grid {
                                 display: grid !important;
                                 grid-template-columns: repeat(3, 1fr) !important;
@@ -748,8 +749,6 @@ class MainActivity : AppCompatActivity() {
                                 display: block !important;
                                 margin-top: 6px !important;
                             }
-
-                            /* টেবিল শুধু নিজের বক্সের ভেতরে স্ক্রল হবে */
                             .table-responsive {
                                 display: block !important;
                                 width: 100% !important;
@@ -798,7 +797,6 @@ class MainActivity : AppCompatActivity() {
 
                 if (!isAdmin && curUrl.indexOf('student') !== -1) {
                     var menuTexts = ['প্রোফাইল ও ভর্তি ফর্ম', 'ফলাফল', 'অ্যাডমিট কার্ড', 'রুটিন', 'নোটিশ বোর্ড', 'অভিযোগ বক্স'];
-
                     var allNavBtns = Array.from(document.querySelectorAll('a, button, .card'));
                     var firstMenuBtn = allNavBtns.find(function(btn) {
                         var t = (btn.innerText || '').trim();
