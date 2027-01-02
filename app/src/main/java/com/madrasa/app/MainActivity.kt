@@ -80,7 +80,6 @@ class MainActivity : AppCompatActivity() {
         @JavascriptInterface
         fun printPage() {
             val now = System.currentTimeMillis()
-            // ২ সেকেন্ডের মধ্যে দ্বিতীয়বার প্রিন্ট কল হলে ইগনোর করবে (IllegalStateException ফিক্স)
             if (now - lastPrintTime < 2000L) return
             lastPrintTime = now
 
@@ -147,7 +146,6 @@ class MainActivity : AppCompatActivity() {
         btnMainMenu = findViewById(R.id.btnMainMenu)
         tvPortalTitle = findViewById(R.id.tvPortalTitle)
 
-        // নিচের দিকে টান দিলে রিলোড
         swipeRefresh.setColorSchemeColors(Color.parseColor("#0B6E4F"))
         swipeRefresh.setOnRefreshListener {
             webView.reload()
@@ -186,8 +184,9 @@ class MainActivity : AppCompatActivity() {
         settings.allowContentAccess = true
         settings.loadWithOverviewMode = true
         settings.useWideViewPort = true
-        settings.setSupportZoom(false)
-        settings.builtInZoomControls = false
+        // Zoom In ও মুভ করা যাবে, তবে বাটন দেখাবে না (minimum-scale দিয়ে Zoom Out বন্ধ করা হয়েছে)
+        settings.setSupportZoom(true)
+        settings.builtInZoomControls = true
         settings.displayZoomControls = false
         settings.textZoom = 100
         settings.cacheMode = WebSettings.LOAD_DEFAULT
@@ -201,7 +200,6 @@ class MainActivity : AppCompatActivity() {
         webView.setOnLongClickListener { true }
 
         webView.webViewClient = object : WebViewClient() {
-            // ফোন কল (tel:), হোয়াটসঅ্যাপ (wa.me), ও ইমেইল (mailto:) সরাসরি সংশ্লিষ্ট অ্যাপে ওপেন করা
             override fun shouldOverrideUrlLoading(
                 view: WebView?,
                 request: WebResourceRequest?
@@ -514,8 +512,7 @@ class MainActivity : AppCompatActivity() {
                 var bodyText = document.body.innerText || '';
                 var hasLogout = bodyText.indexOf('লগআউট') !== -1 || !!document.querySelector('a[href*="logout"], button[href*="logout"]');
                 var hasPrintBtn = bodyText.indexOf('প্রিন্ট করুন') !== -1 || !!document.querySelector('button[onclick*="print"], a[onclick*="print"]');
-                var isAdmitCard = bodyText.indexOf('প্রবেশপত্র') !== -1 || bodyText.indexOf('ADMIT CARD') !== -1 || curUrl.indexOf('admit') !== -1;
-                var isPrintPage = hasPrintBtn || isAdmitCard || (bodyText.indexOf('ফিরে যান') !== -1 && !hasLogout);
+                var isPrintView = (hasPrintBtn && !hasLogout) || (bodyText.indexOf('ফিরে যান') !== -1 && !hasLogout);
 
                 // প্রিন্ট ব্রিজ (window.print() এর মাধ্যমে এককবার কল হবে)
                 window.print = function() {
@@ -526,17 +523,11 @@ class MainActivity : AppCompatActivity() {
 
                 // Android টপ-বার ও জুম আপডেট করা
                 if (window.BTQMAndroid && window.BTQMAndroid.setPortalState) {
-                    if (isPrintPage && !hasLogout) {
+                    if (isPrintView) {
                         window.BTQMAndroid.setPortalState(true, isAdmin);
                     } else {
                         window.BTQMAndroid.setPortalState(hasLogout, isAdmin);
                     }
-                }
-
-                // আসল লগইন পেজ (স্টুডেন্ট লগইন যেখানে লগআউট বা প্রিন্ট বাটন নেই)
-                if (!hasLogout && !isPrintPage) {
-                    sessionStorage.removeItem('btqm_st_open');
-                    return;
                 }
 
                 var meta = document.querySelector('meta[name="viewport"]');
@@ -546,9 +537,18 @@ class MainActivity : AppCompatActivity() {
                     document.head.appendChild(meta);
                 }
 
-                // শিক্ষার্থী তালিকা, শিক্ষক তালিকা ও অ্যাডমিট কার্ড ফোনের স্ক্রিনে ফিট করা (কোনো লেখা ভাঙবে না)
-                if ((isPrintPage && !hasLogout) || isAdmitCard) {
-                    meta.content = 'width=850, initial-scale=' + (window.screen.width / 860).toFixed(2) + ', minimum-scale=0.3, maximum-scale=3.0, user-scalable=yes';
+                // আসল লগইন পেজ (স্টুডেন্ট লগইন যেখানে লগআউট বা প্রিন্ট ভিউ নেই)
+                if (!hasLogout && !isPrintView) {
+                    sessionStorage.removeItem('btqm_st_open');
+                    meta.content = 'width=device-width, initial-scale=1.0, minimum-scale=1.0, maximum-scale=4.0, user-scalable=yes';
+                    return;
+                }
+
+                // ২. আলাদা প্রিন্ট পেজ (শিক্ষার্থী তালিকা, শিক্ষক তালিকা বা সাইডবার-ছাড়া অ্যাডমিট কার্ড)
+                // এখানে initial-scale ও minimum-scale সমান রাখা হয়েছে: Zoom In ও Move করা যাবে, কিন্তু Zoom Out হবে না
+                if (isPrintView) {
+                    var fitScale = (window.screen.width / 860).toFixed(2);
+                    meta.content = 'width=850, initial-scale=' + fitScale + ', minimum-scale=' + fitScale + ', maximum-scale=4.0, user-scalable=yes';
                     var pStyle = document.getElementById('btqm-print-fit-style');
                     if (!pStyle) {
                         pStyle = document.createElement('style');
@@ -575,7 +575,9 @@ class MainActivity : AppCompatActivity() {
                     return;
                 }
 
-                meta.content = 'width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no';
+                // ৩. সাধারণ মোবাইল পোর্টাল পেজ (অ্যাডমিন অ্যাডমিট কার্ড ম্যানেজমেন্টসহ সব পেজ)
+                // minimum-scale=1.0 হওয়ায় ফিক্সড অবস্থা থেকে Zoom Out হবে না, কিন্তু Zoom In ও Move করা যাবে
+                meta.content = 'width=device-width, initial-scale=1.0, minimum-scale=1.0, maximum-scale=5.0, user-scalable=yes';
 
                 var oldPrintBtn = document.getElementById('btqm-auto-print-btn');
                 if (oldPrintBtn) oldPrintBtn.remove();
