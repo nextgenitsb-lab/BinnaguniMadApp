@@ -492,14 +492,30 @@ class MainActivity : AppCompatActivity() {
             (function() {
                 var bodyText = document.body.innerText || '';
                 var hasLogout = bodyText.indexOf('লগআউট') !== -1 || !!document.querySelector('a[href*="logout"], button[href*="logout"]');
+                var hasPrintBtn = bodyText.indexOf('প্রিন্ট করুন') !== -1 || !!document.querySelector('button[onclick*="print"], a[onclick*="print"]');
+                var hasBackBtn = bodyText.indexOf('ফিরে যান') !== -1;
+                var isPrintPage = hasPrintBtn || (hasBackBtn && !hasLogout);
                 var curUrl = window.location.href.toLowerCase();
                 var isAdmin = curUrl.indexOf('/admin/') !== -1;
 
+                // প্রিন্ট ব্রিজ (লগআউট না থাকলেও সব পেজে প্রিন্ট বাটন কাজ করবে)
+                window.print = function() {
+                    if (window.BTQMAndroid && window.BTQMAndroid.printPage) {
+                        window.BTQMAndroid.printPage();
+                    }
+                };
+
+                // Android টপ-বার ও জুম আপডেট করা
                 if (window.BTQMAndroid && window.BTQMAndroid.setPortalState) {
-                    window.BTQMAndroid.setPortalState(hasLogout, isAdmin);
+                    if (isPrintPage) {
+                        window.BTQMAndroid.setPortalState(true, isAdmin);
+                    } else {
+                        window.BTQMAndroid.setPortalState(hasLogout, isAdmin);
+                    }
                 }
 
-                if (!hasLogout) {
+                // আসল লগইন পেজ (যেখানে লগআউটও নেই, প্রিন্ট বাটনও নেই)
+                if (!hasLogout && !isPrintPage) {
                     sessionStorage.removeItem('btqm_st_open');
                     return;
                 }
@@ -510,13 +526,50 @@ class MainActivity : AppCompatActivity() {
                     meta.name = 'viewport';
                     document.head.appendChild(meta);
                 }
-                meta.content = 'width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no';
 
-                window.print = function() {
-                    if (window.BTQMAndroid && window.BTQMAndroid.printPage) {
-                        window.BTQMAndroid.printPage();
+                // শিক্ষার্থী তালিকা ও শিক্ষক তালিকার মতো প্রিন্ট পেজ হলে পুরো পেজ ফোনের স্ক্রিনে ফিট করা
+                if (isPrintPage && !hasLogout) {
+                    meta.content = 'width=850, initial-scale=' + (window.screen.width / 860).toFixed(2) + ', minimum-scale=0.3, maximum-scale=3.0, user-scalable=yes';
+                    var pStyle = document.getElementById('btqm-print-fit-style');
+                    if (!pStyle) {
+                        pStyle = document.createElement('style');
+                        pStyle.id = 'btqm-print-fit-style';
+                        pStyle.innerHTML = `
+                            html, body {
+                                width: 100% !important;
+                                overflow-y: auto !important;
+                                -webkit-overflow-scrolling: touch !important;
+                                margin: 0 !important;
+                                padding: 4px !important;
+                            }
+                            table {
+                                width: 100% !important;
+                                border-collapse: collapse !important;
+                            }
+                            table th, table td {
+                                white-space: normal !important;
+                                word-wrap: break-word !important;
+                            }
+                        `;
+                        document.head.appendChild(pStyle);
                     }
-                };
+                    // প্রিন্ট বাটনে সরাসরি ক্লিক ইভেন্ট যুক্ত করা
+                    var btns = document.querySelectorAll('button, a');
+                    btns.forEach(function(b) {
+                        if ((b.innerText || '').indexOf('প্রিন্ট করুন') !== -1 && !b.dataset.btqmPrintBound) {
+                            b.dataset.btqmPrintBound = '1';
+                            b.addEventListener('click', function(e) {
+                                e.preventDefault();
+                                if (window.BTQMAndroid && window.BTQMAndroid.printPage) {
+                                    window.BTQMAndroid.printPage();
+                                }
+                            });
+                        }
+                    });
+                    return;
+                }
+
+                meta.content = 'width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no';
 
                 var oldPrintBtn = document.getElementById('btqm-auto-print-btn');
                 if (oldPrintBtn) oldPrintBtn.remove();
@@ -530,13 +583,18 @@ class MainActivity : AppCompatActivity() {
                             -webkit-tap-highlight-color: transparent !important;
                             box-sizing: border-box !important;
                         }
-                        html, body {
+                        html {
+                            width: 100% !important;
+                            overflow-y: auto !important;
+                            -webkit-overflow-scrolling: touch !important;
+                        }
+                        body {
                             width: 100% !important;
                             max-width: 100vw !important;
                             overflow-x: hidden !important;
+                            overflow-y: auto !important;
                             margin: 0 !important;
                             padding: 0 !important;
-                            overscroll-behavior-y: contain !important;
                             font-size: 12.5px !important;
                         }
                         @media screen and (max-width: 1200px) {
@@ -599,7 +657,7 @@ class MainActivity : AppCompatActivity() {
                                 display: none !important;
                             }
 
-                            /* অ্যাডমিন ড্যাশবোর্ড ও সাব-পেজগুলো যেন ডানদিকে কেটে না যায় */
+                            /* অ্যাডমিন ড্যাশবোর্ড ও সাব-পেজ */
                             body.btqm-content-page aside,
                             body.btqm-content-page .sidebar,
                             body.btqm-content-page nav.sidebar {
@@ -618,7 +676,6 @@ class MainActivity : AppCompatActivity() {
                                 margin-right: 0 !important;
                                 padding-left: 6px !important;
                                 padding-right: 6px !important;
-                                overflow-x: hidden !important;
                             }
                             body.btqm-content-page .row {
                                 margin-left: 0 !important;
@@ -635,7 +692,7 @@ class MainActivity : AppCompatActivity() {
                                 max-width: 100% !important;
                             }
 
-                            /* স্টুডেন্ট প্যানেল: ৩-কলামের ছোট স্কয়ার কার্ড গ্রিড */
+                            /* স্টুডেন্ট প্যানেল ৩-কলাম কার্ড */
                             .btqm-st-grid {
                                 display: grid !important;
                                 grid-template-columns: repeat(3, 1fr) !important;
@@ -680,8 +737,6 @@ class MainActivity : AppCompatActivity() {
                             .btqm-st-menu-part {
                                 margin-bottom: 8px !important;
                             }
-
-                            /* মেনু ও ডিটেইল স্ক্রিন সুইচিং */
                             body.btqm-student-menu .btqm-st-detail {
                                 display: none !important;
                             }
@@ -694,7 +749,7 @@ class MainActivity : AppCompatActivity() {
                                 margin-top: 6px !important;
                             }
 
-                            /* টেবিল শুধু নিজের বক্সের ভেতরেই স্ক্রল হবে, পুরো পেজ বড় করবে না */
+                            /* টেবিল শুধু নিজের বক্সের ভেতরে স্ক্রল হবে */
                             .table-responsive {
                                 display: block !important;
                                 width: 100% !important;
@@ -721,7 +776,6 @@ class MainActivity : AppCompatActivity() {
                     document.head.appendChild(style);
                 }
 
-                // লগআউট বাটন হ্যান্ডেলিং
                 var allLinks = document.querySelectorAll('a, button');
                 allLinks.forEach(function(el) {
                     var href = (el.getAttribute('href') || '').toLowerCase();
@@ -742,7 +796,6 @@ class MainActivity : AppCompatActivity() {
                     }
                 });
 
-                // স্টুডেন্ট প্যানেল ৩-কলাম গ্রিড ও আলাদা স্ক্রিন লজিক (পেজ রিলোড হলেও কাজ করবে)
                 if (!isAdmin && curUrl.indexOf('student') !== -1) {
                     var menuTexts = ['প্রোফাইল ও ভর্তি ফর্ম', 'ফলাফল', 'অ্যাডমিট কার্ড', 'রুটিন', 'নোটিশ বোর্ড', 'অভিযোগ বক্স'];
 
@@ -808,7 +861,6 @@ class MainActivity : AppCompatActivity() {
                     });
                 }
 
-                // অ্যাডমিন পোর্টাল মেনু/ড্যাশবোর্ড কন্ট্রোল
                 if (isAdmin) {
                     var isIndex = curUrl.endsWith('/admin/') || curUrl.endsWith('/admin/index.php') || curUrl.endsWith('/admin/dashboard.php');
                     var showContent = sessionStorage.getItem('btqm_show_dashboard') === '1';
